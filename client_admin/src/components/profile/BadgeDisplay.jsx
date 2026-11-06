@@ -1,7 +1,11 @@
 ﻿import { useMemo } from "react";
 import api from "../../services/api";
 
-const BadgeDisplay = ({ allBadges = [], earnedBadges = [], activeCollectionKey = "" }) => {
+const COMPACT_LIMIT = 12;
+
+// Full mode: every badge grouped by collection, unearned ones dimmed.
+// Compact mode (Overview): earned badges only, with a link to the full view.
+const BadgeDisplay = ({ allBadges = [], earnedBadges = [], compact = false, onShowAll }) => {
   const earnedBadgeIds = useMemo(() => {
     const ids = new Set();
     for (const b of earnedBadges || []) {
@@ -44,96 +48,101 @@ const BadgeDisplay = ({ allBadges = [], earnedBadges = [], activeCollectionKey =
 
   const totalEarned = earnedBadgeIds.size;
   const totalBadges = allBadges.length;
+  const pct = totalBadges ? Math.round((totalEarned / totalBadges) * 100) : 0;
 
-  if (!allBadges.length) {
+  const tile = (badge, isEarned) => {
+    const src = resolveImage(badge);
     return (
-      <div className="rounded-2xl p-6 text-center" style={{ boxShadow: "0 0 0 1px rgba(255,255,255,0.05)" }}>
-        <p className="text-xs text-text-tertiary">No badges available</p>
+      <div
+        key={badge._id}
+        className={`group/badge aspect-square rounded-[10px] flex items-center justify-center ${isEarned ? "pf-tile" : ""}`}
+        style={isEarned ? undefined : { boxShadow: "inset 0 0 0 1px rgba(255,255,255,0.03)" }}
+        title={`${badge.name || "Badge"}${isEarned ? "" : " (not earned)"}`}
+      >
+        {src ? (
+          <img
+            src={src}
+            alt={badge.name || "badge"}
+            loading="lazy"
+            className={`w-[68%] h-[68%] object-contain transition-transform duration-200 ${
+              isEarned ? "group-hover/badge:scale-110" : "opacity-[0.12] grayscale"
+            }`}
+            onError={(e) => { e.currentTarget.style.visibility = "hidden"; }}
+          />
+        ) : (
+          <div className={`w-3 h-3 rounded-full ${isEarned ? "bg-white/25" : "bg-white/[0.05]"}`} />
+        )}
       </div>
+    );
+  };
+
+  const header = (
+    <div className="pf-panel-head">
+      <h3>Badges</h3>
+      <span className="text-xs text-text-secondary tabular-nums">
+        {totalEarned} of {totalBadges}
+      </span>
+    </div>
+  );
+
+  if (!totalBadges) {
+    return (
+      <section className="pf-panel">
+        {header}
+        <p className="px-4 pb-4 pt-3 text-sm text-text-secondary">No badges exist yet.</p>
+      </section>
+    );
+  }
+
+  if (compact) {
+    const earned = allBadges.filter((b) => earnedBadgeIds.has(String(b._id)));
+    return (
+      <section className="pf-panel">
+        {header}
+        <div className="px-4 pt-3">
+          <div className="dash-meter !h-[3px]">
+            <span style={{ width: `${pct}%`, background: "var(--pf-accent, var(--color-primary))" }} />
+          </div>
+        </div>
+        <div className="p-4">
+          {earned.length ? (
+            <div className="grid grid-cols-6 gap-1.5">{earned.slice(0, COMPACT_LIMIT).map((b) => tile(b, true))}</div>
+          ) : (
+            <p className="text-sm text-text-secondary">No badges earned yet.</p>
+          )}
+          {onShowAll && (
+            <button type="button" onClick={onShowAll} className="dash-btn mt-3 w-full !min-h-[36px]">
+              {earned.length > COMPACT_LIMIT ? `See all ${earned.length} earned` : "See all badges"}
+            </button>
+          )}
+        </div>
+      </section>
     );
   }
 
   return (
-    <div className="rounded-2xl overflow-hidden" style={{ boxShadow: "0 0 0 1px rgba(255,255,255,0.05)" }}>
-      {/* Header */}
-      <div className="px-5 py-3.5 flex items-center justify-between border-b border-white/[0.05]">
-        <h3 className="text-[11px] font-semibold uppercase tracking-widest text-text-tertiary">Badges</h3>
-        <span className="text-[11px] font-mono text-text-tertiary tabular-nums">
-          {totalEarned}<span className="opacity-30 mx-0.5">/</span>{totalBadges}
-        </span>
-      </div>
-
-      <div className="p-5 space-y-5">
+    <section className="pf-panel">
+      {header}
+      <div className="p-4 space-y-6">
         {groupedBadges.map(({ key, badges }) => {
           const groupEarned = badges.filter((b) => earnedBadgeIds.has(String(b._id))).length;
-          const groupTotal = badges.length;
-          const complete = groupEarned === groupTotal;
-
+          const complete = groupEarned === badges.length;
           return (
             <div key={key}>
-              {/* Group label */}
-              <div className="flex items-center gap-2 mb-3">
-                {key && (
-                  <span className="text-[10px] font-semibold uppercase tracking-widest text-text-tertiary">
-                    {key.replace(/_/g, " ")}
-                  </span>
-                )}
-                <div className="flex-1 h-px bg-white/[0.05]" />
-                <span
-                  className={`text-[10px] font-mono tabular-nums px-1.5 py-0.5 rounded-full leading-none ${
-                    complete
-                      ? "text-green-400 bg-green-400/10 outline outline-1 outline-green-400/20"
-                      : "text-text-tertiary bg-white/[0.03] outline outline-1 outline-white/[0.06]"
-                  }`}
-                >
-                  {groupEarned}/{groupTotal}
+              <div className="flex items-baseline justify-between gap-2 mb-2.5">
+                <span className="text-[13px] font-medium text-text-main capitalize">{key ? key.replace(/_/g, " ") : "Other"}</span>
+                <span className={`text-xs tabular-nums ${complete ? "text-emerald-400" : "text-text-secondary"}`}>
+                  {complete ? "Complete" : `${groupEarned} of ${badges.length}`}
                 </span>
               </div>
-
-              {/* Grid */}
-              <div
-                style={{
-                  display: "grid",
-                  gridTemplateColumns: `repeat(${Math.min(badges.length, 8)}, 1fr)`,
-                  gap: 5,
-                }}
-              >
-                {badges.map((badge) => {
-                  const isEarned = earnedBadgeIds.has(String(badge._id));
-                  const src = resolveImage(badge);
-                  return (
-                    <div
-                      key={badge._id}
-                      className="group aspect-square rounded-lg flex items-center justify-center transition-all duration-200"
-                      style={{
-                        background: isEarned ? "rgba(255,255,255,0.045)" : "rgba(255,255,255,0.012)",
-                        outline: isEarned ? "1px solid rgba(255,255,255,0.07)" : "1px solid rgba(255,255,255,0.025)",
-                      }}
-                      title={badge.name || key}
-                    >
-                      {src ? (
-                        <img
-                          src={src}
-                          alt={badge.name || "badge"}
-                          className={`w-[70%] h-[70%] object-contain transition-all duration-200 ${
-                            isEarned
-                              ? "opacity-100 group-hover:scale-110 group-hover:brightness-110"
-                              : "opacity-[0.08] grayscale"
-                          }`}
-                          onError={(e) => { e.currentTarget.style.visibility = "hidden"; }}
-                        />
-                      ) : (
-                        <div className={`w-3.5 h-3.5 rounded-full ${isEarned ? "bg-white/20" : "bg-white/[0.04]"}`} />
-                      )}
-                    </div>
-                  );
-                })}
+              <div className="grid grid-cols-6 sm:grid-cols-8 gap-1.5">
+                {badges.map((badge) => tile(badge, earnedBadgeIds.has(String(badge._id))))}
               </div>
             </div>
           );
         })}
       </div>
-    </div>
+    </section>
   );
 };
 

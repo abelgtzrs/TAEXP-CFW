@@ -12,12 +12,12 @@ import {
   Goal,
   ListChecks,
   Music,
-  Palette,
   Package,
-  SlidersHorizontal,
   WalletCards,
+  X,
 } from "lucide-react";
-import Widget from "../ui/Widget";
+// eslint-disable-next-line no-unused-vars -- used as <motion.span> / <motion.circle>
+import { motion } from "framer-motion";
 import { calculateOverallActivityScore } from "../../utils/profileStats";
 
 const numberFormatter = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 });
@@ -38,34 +38,15 @@ const formatNumber = (value) => numberFormatter.format(toNumber(value));
 const formatPercent = (value) => `${Math.round(clamp(value))}%`;
 const safePercent = (value, total) => (toNumber(total) > 0 ? clamp((toNumber(value) / toNumber(total)) * 100) : 0);
 
-const AERO_COLOR_PRESETS = [
-  { label: "Sky", value: "#0ea5e9" },
-  { label: "Teal", value: "#14b8a6" },
-  { label: "Cobalt", value: "#2563eb" },
-  { label: "Violet", value: "#7c3aed" },
-  { label: "Emerald", value: "#059669" },
-];
-
-const hexToRgb = (hex) => {
-  const clean = String(hex || "").replace("#", "");
-  if (!/^[0-9a-f]{6}$/i.test(clean)) return [14, 165, 233];
-  return [0, 2, 4].map((offset) => parseInt(clean.slice(offset, offset + 2), 16));
-};
-
-const aeroShell =
-  "relative overflow-hidden rounded-lg border border-white/10 bg-[radial-gradient(circle_at_12%_0%,rgba(var(--aero-rgb),var(--aero-shell-mid)),transparent_34%),linear-gradient(180deg,rgba(15,23,42,0.96),rgba(2,6,23,var(--aero-shell-low)))] font-sans shadow-[0_24px_80px_rgba(2,6,23,0.42)] backdrop-blur-xl";
-const aeroPanel =
-  "rounded-lg border border-white/10 bg-[linear-gradient(180deg,rgba(15,23,42,var(--aero-panel-mid)),rgba(2,6,23,var(--aero-panel-low)))] shadow-[0_14px_34px_rgba(2,6,23,0.28)] backdrop-blur-xl";
-const aeroPanelInteractive =
-  "rounded-lg border text-left transition-all shadow-[0_12px_30px_rgba(2,6,23,0.22)] backdrop-blur-xl";
-const aeroCell =
-  "rounded-md border border-white/10 bg-[linear-gradient(180deg,rgba(30,41,59,var(--aero-cell-mid)),rgba(15,23,42,var(--aero-cell-low)))]";
+const aeroPanel = "pf-panel";
+const aeroPanelInteractive = "pf-panel pf-panel-btn text-left";
+const aeroCell = "pf-tile";
 const aeroIcon =
-  "inline-flex shrink-0 items-center justify-center rounded-lg border border-white/10 bg-[linear-gradient(135deg,rgba(var(--aero-rgb),var(--aero-icon-mid)),rgba(255,255,255,0.06))] shadow-[0_8px_18px_rgba(2,6,23,0.22)]";
-const aeroText = "text-slate-50";
-const aeroMuted = "text-slate-300/80";
-const aeroFine = "text-slate-400";
-const aeroStatRow = "border-b border-white/10 py-2 last:border-b-0";
+  "inline-flex shrink-0 items-center justify-center rounded-[9px] bg-white/[0.04] ring-1 ring-inset ring-white/[0.07]";
+const aeroText = "text-text-main";
+const aeroMuted = "text-text-secondary";
+const aeroFine = "text-text-secondary";
+const aeroStatRow = "border-b border-white/[0.06] py-2 last:border-b-0";
 
 const getGoalProgress = (goal) => {
   const target = toNumber(goal?.target);
@@ -80,17 +61,40 @@ const getStatus = (score, reverse = false) => {
   return { label: "Low activity", color: "#94a3b8" };
 };
 
-const ProgressBar = ({ value, color = "#60a5fa" }) => (
-  <div className="h-2 w-full overflow-hidden rounded-full border border-white/10 bg-slate-950/55">
-    <div
-      className="h-full rounded-full shadow-[0_0_18px_rgba(var(--aero-rgb),0.28)]"
-      style={{
-        width: `${clamp(value)}%`,
-        background: `linear-gradient(90deg, ${color}, rgba(var(--aero-rgb),0.86))`,
-      }}
-    />
+const ProgressBar = ({ value, color = "var(--pf-accent, var(--color-primary))" }) => (
+  <div className="dash-meter w-full !h-[5px]">
+    <span style={{ width: `${clamp(value)}%`, background: color }} />
   </div>
 );
+
+const ScoreRing = ({ value }) => {
+  const r = 46;
+  return (
+    <div className="relative h-[124px] w-[124px] shrink-0">
+      <svg viewBox="0 0 108 108" className="h-full w-full -rotate-90" aria-hidden="true">
+        <circle cx="54" cy="54" r={r} fill="none" stroke="rgba(255,255,255,0.07)" strokeWidth="7" />
+        <motion.circle
+          cx="54"
+          cy="54"
+          r={r}
+          fill="none"
+          stroke="var(--pf-accent, var(--color-primary))"
+          strokeWidth="7"
+          strokeLinecap="round"
+          initial={{ pathLength: 0 }}
+          animate={{ pathLength: clamp(value) / 100 }}
+          transition={{ duration: 1.3, ease: [0.22, 1, 0.36, 1], delay: 0.15 }}
+        />
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center">
+        <span className="text-[2rem] font-semibold tabular-nums tracking-[-0.03em] leading-none text-text-main">
+          {Math.round(clamp(value))}
+        </span>
+        <span className="mt-1 text-[11px] text-text-secondary">of 100</span>
+      </div>
+    </div>
+  );
+};
 
 const ViewButton = ({ active, children, icon, onClick, title }) => {
   const Icon = icon;
@@ -98,17 +102,21 @@ const ViewButton = ({ active, children, icon, onClick, title }) => {
   return (
     <button
       type="button"
+      role="tab"
       onClick={onClick}
       title={title}
-      aria-pressed={active}
-      className={`inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-[11px] font-semibold transition-colors ${
-        active
-          ? "border-white/15 bg-[rgba(var(--aero-rgb),0.24)] text-white shadow-[0_10px_24px_rgba(var(--aero-rgb),0.18)]"
-          : "border-white/10 bg-white/[0.04] text-slate-300 hover:border-white/20 hover:bg-white/[0.08] hover:text-white"
-      }`}
+      aria-selected={active}
+      className={active ? "is-active" : ""}
     >
-      <Icon size={13} />
-      <span className="hidden sm:inline">{children}</span>
+      {active && (
+        <motion.span
+          layoutId="stats-view-pill"
+          className="pf-tab-pill"
+          transition={{ type: "spring", stiffness: 480, damping: 40 }}
+        />
+      )}
+      <Icon size={14} className="relative shrink-0" style={active ? { color: "var(--pf-accent)" } : undefined} />
+      <span className="relative">{children}</span>
     </button>
   );
 };
@@ -119,27 +127,27 @@ const StatInfoPopover = ({ info, onClose, popoverRef }) => {
   return (
     <div
       ref={popoverRef}
-      className={`${aeroPanel} fixed z-[70] w-[min(92vw,360px)] p-4`}
+      className={`${aeroPanel} pf-pop fixed z-[70] w-[min(92vw,360px)] p-4`}
       style={{ left: info.x, top: info.y, transform: "translateX(-50%)" }}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className={`text-[10px] font-bold uppercase tracking-wide ${aeroFine}`}>Statistic details</p>
-          <h4 className={`mt-1 truncate text-lg font-black ${aeroText}`}>{info.title}</h4>
+          <p className={`text-xs font-medium ${aeroFine}`}>Statistic details</p>
+          <h4 className={`mt-1 truncate text-lg font-semibold ${aeroText}`}>{info.title}</h4>
         </div>
         <button
           type="button"
           onClick={onClose}
-          className="h-7 w-7 rounded-md border border-white/10 bg-white/[0.06] text-sm font-bold text-slate-200 hover:bg-white/[0.12]"
+          className="dash-btn dash-btn-icon"
           aria-label="Close statistic details"
         >
-          x
+          <X size={14} />
         </button>
       </div>
 
       <div className={`${aeroCell} mt-4 px-3 py-2`}>
-        <p className={`text-[10px] uppercase tracking-wide ${aeroFine}`}>Value</p>
-        <p className={`mt-1 font-mono text-2xl font-black ${aeroText}`}>{info.value}</p>
+        <p className={`text-xs ${aeroFine}`}>Value</p>
+        <p className={`mt-1 tabular-nums text-2xl font-semibold ${aeroText}`}>{info.value}</p>
         {info.summary && <p className={`mt-1 text-xs leading-relaxed ${aeroMuted}`}>{info.summary}</p>}
       </div>
 
@@ -149,12 +157,12 @@ const StatInfoPopover = ({ info, onClose, popoverRef }) => {
         <div className={`${aeroCell} mt-4 p-3`}>
           {info.calculation && (
             <>
-              <p className={`text-[10px] font-bold uppercase tracking-wide ${aeroFine}`}>Calculation</p>
-              <p className="mt-1 text-sm leading-relaxed text-slate-100/85">{info.calculation}</p>
+              <p className={`text-xs font-medium ${aeroFine}`}>Calculation</p>
+              <p className="mt-1 text-sm leading-relaxed text-text-main">{info.calculation}</p>
             </>
           )}
           {info.inputs?.length > 0 && (
-            <p className={`mt-2 font-mono text-[10px] uppercase tracking-wide ${aeroFine}`}>
+            <p className={`mt-2 tabular-nums text-xs ${aeroFine}`}>
               Uses: {info.inputs.join(", ")}
             </p>
           )}
@@ -192,7 +200,7 @@ const OverallCard = ({ group, onInfo }) => {
             <p className={`truncate text-xs ${aeroMuted}`}>{group.summary}</p>
           </div>
         </div>
-        <p className={`font-mono text-2xl font-black leading-none ${aeroText}`}>{group.value}</p>
+        <p className={`tabular-nums text-2xl font-semibold leading-none ${aeroText}`}>{group.value}</p>
       </button>
       <div className="mt-4 grid grid-cols-2 gap-x-5">
         {group.stats.map((stat) => (
@@ -209,16 +217,16 @@ const OverallCard = ({ group, onInfo }) => {
                 inputs: stat.inputs || group.inputs,
               })
             }
-            className={`${aeroStatRow} w-full text-left hover:bg-white/5`}
+            className={`${aeroStatRow} w-full text-left hover:bg-white/[0.03]`}
           >
-            <p className={`truncate text-[10px] uppercase tracking-wide ${aeroFine}`}>{stat.label}</p>
-            <p className={`mt-1 truncate font-mono text-sm font-bold ${aeroText}`}>{stat.value}</p>
+            <p className={`truncate text-xs ${aeroFine}`}>{stat.label}</p>
+            <p className={`mt-1 truncate tabular-nums text-sm font-bold ${aeroText}`}>{stat.value}</p>
           </button>
         ))}
       </div>
       {group.topItems?.length > 0 && (
         <div className="mt-4 border-t border-white/10 pt-3">
-          <p className={`mb-2 text-[10px] font-bold uppercase tracking-wide ${aeroFine}`}>{group.topLabel}</p>
+          <p className={`mb-2 text-xs font-medium ${aeroFine}`}>{group.topLabel}</p>
           <div className="divide-y divide-white/10">
             {group.topItems.slice(0, 4).map((item, index) => (
               <button
@@ -234,13 +242,13 @@ const OverallCard = ({ group, onInfo }) => {
                     inputs: item.inputs || group.inputs,
                   })
                 }
-                className="flex w-full items-center justify-between gap-3 py-2 text-left first:pt-0 last:pb-0 hover:bg-white/5"
+                className="flex w-full items-center justify-between gap-3 py-2 text-left first:pt-0 last:pb-0 hover:bg-white/[0.03]"
               >
                 <div className="min-w-0">
                   <p className={`truncate text-xs font-semibold ${aeroText}`}>{item.label}</p>
                   {item.subLabel && <p className={`truncate text-[11px] ${aeroMuted}`}>{item.subLabel}</p>}
                 </div>
-                <p className="shrink-0 font-mono text-xs font-bold text-slate-100/80">{item.value}</p>
+                <p className="shrink-0 tabular-nums text-xs font-bold text-text-main">{item.value}</p>
               </button>
             ))}
           </div>
@@ -253,10 +261,8 @@ const OverallCard = ({ group, onInfo }) => {
 const OverallSection = ({ groups, onInfo }) => (
   <div className="space-y-3">
     <div>
-      <p className={`text-xs font-semibold uppercase tracking-wide ${aeroFine}`}>Overall totals</p>
-      <p className={`mt-1 text-sm ${aeroMuted}`}>
-        Key lifetime and output totals, grouped by area so the numbers are easier to scan and compare.
-      </p>
+      <h3 className="text-[15px] font-semibold tracking-[-0.01em] text-text-main">Totals</h3>
+      <p className={`mt-0.5 text-sm ${aeroMuted}`}>Lifetime output by area. Select any number for how it is counted.</p>
     </div>
     <div className="grid gap-3 xl:grid-cols-2 2xl:grid-cols-3">
       {groups.map((group) => (
@@ -296,19 +302,19 @@ const RankedList = ({ list, onInfo }) => {
                   inputs: item.inputs || ["musicStats.topArtists", "musicStats.topAlbums", "musicStats.topTracks"],
                 })
               }
-              className={`${aeroCell} grid w-full grid-cols-[24px_1fr_auto] items-center gap-3 px-3 py-2 text-left hover:border-white/35`}
+              className={`${aeroCell} grid w-full grid-cols-[24px_1fr_auto] items-center gap-3 px-3 py-2 text-left`}
             >
-              <span className="font-mono text-xs text-slate-400">{index + 1}</span>
+              <span className="tabular-nums text-xs text-text-secondary">{index + 1}</span>
               <div className="min-w-0">
                 <p className={`truncate text-sm font-semibold ${aeroText}`}>{item.label}</p>
                 {item.subLabel && <p className={`truncate text-xs ${aeroMuted}`}>{item.subLabel}</p>}
               </div>
-              <p className="font-mono text-xs font-bold text-slate-100/80">{item.value}</p>
+              <p className="tabular-nums text-xs font-bold text-text-main">{item.value}</p>
             </button>
           ))}
         </div>
       ) : (
-        <div className="rounded-md border border-dashed border-white/15 bg-white/[0.03] px-3 py-6 text-center text-sm text-slate-300/75">
+        <div className="rounded-[10px] border border-dashed border-white/10 px-3 py-6 text-center text-sm text-text-secondary">
           No synced data yet
         </div>
       )}
@@ -332,31 +338,26 @@ const SummaryCard = ({ item, active, onClick }) => {
     <button
       type="button"
       onClick={onClick}
-      className={`${aeroPanelInteractive} p-4 ${
-        active
-          ? "border-white/20 bg-[linear-gradient(180deg,rgba(var(--aero-rgb),0.18),rgba(15,23,42,0.82))] ring-1 ring-white/10"
-          : "border-white/10 bg-white/[0.04] hover:border-white/20 hover:bg-white/[0.08]"
-      }`}
+      aria-pressed={active}
+      className={`${aeroPanelInteractive} p-4 ${active ? "is-active" : ""}`}
     >
       <div className="flex items-start justify-between gap-3">
         <span className={`${aeroIcon} h-9 w-9`} style={{ color: item.color }}>
           <Icon size={18} />
         </span>
-        <span
-          className="rounded-full border bg-white/10 px-2 py-0.5 text-[10px] font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.32)]"
-          style={{ borderColor: `${status.color}66`, color: status.color }}
-        >
+        <span className="inline-flex items-center gap-1.5 text-xs text-text-secondary">
+          <span className="h-1.5 w-1.5 rounded-full" style={{ background: status.color }} />
           {status.label}
         </span>
       </div>
       <div className="mt-4">
         <p className={`text-sm font-semibold ${aeroMuted}`}>{item.label}</p>
-        <p className={`mt-1 text-3xl font-black leading-none ${aeroText}`}>{item.value}</p>
+        <p className={`mt-1 text-3xl font-semibold leading-none ${aeroText}`}>{item.value}</p>
         <p className={`mt-2 min-h-[2.25rem] text-xs leading-relaxed ${aeroMuted}`}>{item.summary}</p>
       </div>
       <div className="mt-4 flex items-center gap-3">
         <ProgressBar value={item.score} color={item.color} />
-        <span className="w-10 text-right font-mono text-xs text-slate-400">{Math.round(item.score)}</span>
+        <span className="w-10 text-right tabular-nums text-xs text-text-secondary">{Math.round(item.score)}</span>
       </div>
     </button>
   );
@@ -366,22 +367,22 @@ const DetailPanel = ({ item }) => (
   <div className={`${aeroPanel} p-4`}>
     <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
       <div className="min-w-0">
-        <p className={`text-xs font-semibold uppercase tracking-wide ${aeroFine}`}>Selected metric</p>
-        <h4 className={`mt-1 text-xl font-black ${aeroText}`}>{item.label}</h4>
+        <p className={`text-xs font-medium ${aeroFine}`}>Selected metric</p>
+        <h4 className={`mt-1 text-xl font-semibold ${aeroText}`}>{item.label}</h4>
         <p className={`mt-2 max-w-3xl text-sm leading-relaxed ${aeroMuted}`}>{item.detail}</p>
       </div>
       <div className="grid grid-cols-2 gap-2 text-center sm:grid-cols-3">
         <div className={`${aeroCell} px-3 py-2`}>
-          <p className={`text-[10px] uppercase tracking-wide ${aeroFine}`}>Value</p>
-          <p className={`font-mono text-lg font-bold ${aeroText}`}>{item.value}</p>
+          <p className={`text-xs ${aeroFine}`}>Value</p>
+          <p className={`tabular-nums text-lg font-bold ${aeroText}`}>{item.value}</p>
         </div>
         <div className={`${aeroCell} px-3 py-2`}>
-          <p className={`text-[10px] uppercase tracking-wide ${aeroFine}`}>Score</p>
-          <p className={`font-mono text-lg font-bold ${aeroText}`}>{Math.round(item.score)}</p>
+          <p className={`text-xs ${aeroFine}`}>Score</p>
+          <p className={`tabular-nums text-lg font-bold ${aeroText}`}>{Math.round(item.score)}</p>
         </div>
         <div className={`${aeroCell} px-3 py-2`}>
-          <p className={`text-[10px] uppercase tracking-wide ${aeroFine}`}>Inputs</p>
-          <p className={`font-mono text-lg font-bold ${aeroText}`}>{item.inputs.length}</p>
+          <p className={`text-xs ${aeroFine}`}>Inputs</p>
+          <p className={`tabular-nums text-lg font-bold ${aeroText}`}>{item.inputs.length}</p>
         </div>
       </div>
     </div>
@@ -389,15 +390,15 @@ const DetailPanel = ({ item }) => (
     <div className="mt-4 grid gap-3 lg:grid-cols-[1fr_1.1fr]">
       <div className={`${aeroCell} p-3`}>
         <div className="mb-2 flex items-center justify-between gap-3">
-          <p className={`text-[10px] font-bold uppercase tracking-wide ${aeroFine}`}>Progress</p>
-          <p className="font-mono text-xs text-slate-400">{formatPercent(item.score)}</p>
+          <p className={`text-xs font-medium ${aeroFine}`}>Progress</p>
+          <p className="tabular-nums text-xs text-text-secondary">{formatPercent(item.score)}</p>
         </div>
         <ProgressBar value={item.score} color={item.color} />
       </div>
       <div className={`${aeroCell} p-3`}>
-        <p className={`text-[10px] font-bold uppercase tracking-wide ${aeroFine}`}>Calculation</p>
-        <p className="mt-2 text-sm leading-relaxed text-slate-100/85">{item.calculation}</p>
-        <p className={`mt-2 font-mono text-[10px] uppercase tracking-wide ${aeroFine}`}>
+        <p className={`text-xs font-medium ${aeroFine}`}>Calculation</p>
+        <p className="mt-2 text-sm leading-relaxed text-text-main">{item.calculation}</p>
+        <p className={`mt-2 tabular-nums text-xs ${aeroFine}`}>
           Uses: {item.inputs.join(", ")}
         </p>
       </div>
@@ -413,7 +414,7 @@ const BreakdownRow = ({ item, onSelect }) => {
     <button
       type="button"
       onClick={onSelect}
-      className={`${aeroPanelInteractive} grid gap-3 border-white/10 bg-white/[0.04] p-3 hover:border-white/20 hover:bg-white/[0.08] md:grid-cols-[1fr_120px_1.3fr_24px]`}
+      className={`${aeroPanelInteractive} grid gap-3 p-3 md:grid-cols-[1fr_120px_1.3fr_24px]`}
     >
       <div className="flex min-w-0 items-center gap-3">
         <span className={`${aeroIcon} h-9 w-9`} style={{ color: item.color }}>
@@ -425,16 +426,16 @@ const BreakdownRow = ({ item, onSelect }) => {
         </div>
       </div>
       <div>
-        <p className={`font-mono text-lg font-black leading-none ${aeroText}`}>{item.value}</p>
-        <p className="mt-1 text-[10px] font-bold uppercase tracking-wide" style={{ color: status.color }}>
+        <p className={`tabular-nums text-lg font-semibold leading-none ${aeroText}`}>{item.value}</p>
+        <p className="mt-1 text-xs font-medium" style={{ color: status.color }}>
           {status.label}
         </p>
       </div>
       <div className="flex items-center gap-3">
         <ProgressBar value={item.score} color={item.color} />
-        <span className="w-9 text-right font-mono text-xs text-slate-400">{Math.round(item.score)}</span>
+        <span className="w-9 text-right tabular-nums text-xs text-text-secondary">{Math.round(item.score)}</span>
       </div>
-      <ChevronRight size={16} className="hidden self-center text-slate-500 md:block" />
+      <ChevronRight size={16} className="hidden self-center text-text-secondary md:block" />
     </button>
   );
 };
@@ -442,9 +443,9 @@ const BreakdownRow = ({ item, onSelect }) => {
 const DataSourceView = ({ normalized, derived, acquisitionTypes, onInfo }) => (
   <div className="grid gap-3 lg:grid-cols-[0.9fr_1.1fr]">
     <div className={`${aeroPanel} p-4`}>
-      <div className={`mb-3 flex items-center gap-2 text-[10px] font-bold uppercase tracking-wide ${aeroFine}`}>
+      <div className={`mb-3 flex items-center gap-2 text-xs font-medium ${aeroFine}`}>
         <Database size={13} />
-        Source Fields
+        Source fields
       </div>
       <div className="grid grid-cols-2 gap-2">
         {Object.entries(normalized).map(([key, value]) => (
@@ -461,10 +462,10 @@ const DataSourceView = ({ normalized, derived, acquisitionTypes, onInfo }) => (
                 inputs: [key],
               })
             }
-            className={`${aeroCell} px-3 py-2 text-left hover:border-white/35`}
+            className={`${aeroCell} px-3 py-2 text-left`}
           >
-            <p className={`truncate font-mono text-[10px] ${aeroFine}`}>{key}</p>
-            <p className={`truncate font-mono text-sm font-bold ${aeroText}`}>
+            <p className={`truncate font-mono text-[11px] ${aeroFine}`}>{key}</p>
+            <p className={`truncate tabular-nums text-sm font-bold ${aeroText}`}>
               {typeof value === "number" ? formatNumber(value) : String(value)}
             </p>
           </button>
@@ -473,111 +474,17 @@ const DataSourceView = ({ normalized, derived, acquisitionTypes, onInfo }) => (
     </div>
     <div className={`${aeroPanel} p-4`}>
       <div className="mb-3 flex items-center justify-between gap-3">
-        <div className={`flex items-center gap-2 text-[10px] font-bold uppercase tracking-wide ${aeroFine}`}>
+        <div className={`flex items-center gap-2 text-xs font-medium ${aeroFine}`}>
           <BarChart3 size={13} />
-          Derived Values
+          Derived values
         </div>
-        <span className="rounded-full border border-white/10 bg-white/[0.06] px-2 py-0.5 font-mono text-[10px] text-slate-400">
+        <span className="dash-tag">
           current payload
         </span>
       </div>
-      <pre className="max-h-[420px] overflow-auto whitespace-pre-wrap break-words rounded-md border border-white/10 bg-slate-950/55 p-3 font-mono text-xs leading-relaxed text-slate-100/85">
+      <pre className="max-h-[420px] overflow-auto whitespace-pre-wrap break-words rounded-[10px] bg-black/25 p-3 tabular-nums text-xs leading-relaxed text-text-secondary">
         {JSON.stringify({ derived, acquisitionTypes }, null, 2)}
       </pre>
-    </div>
-  </div>
-);
-
-const AppearanceSettingsView = ({ settings, onChange }) => (
-  <div className={`${aeroPanel} w-[min(92vw,390px)] p-4`}>
-    <div className="flex flex-col gap-4">
-      <div>
-        <div className={`flex items-center gap-2 text-xs font-semibold uppercase tracking-wide ${aeroFine}`}>
-          <SlidersHorizontal size={14} />
-          Modern appearance
-        </div>
-        <h4 className={`mt-2 text-xl font-black ${aeroText}`}>Panel settings</h4>
-        <p className={`mt-2 max-w-2xl text-sm leading-relaxed ${aeroMuted}`}>
-          Adjust the accent and opacity used by the profile statistics panels. These settings are saved in this
-          browser.
-        </p>
-      </div>
-      <div className={`${aeroCell} w-full p-3`}>
-        <p className={`text-[10px] font-bold uppercase tracking-wide ${aeroFine}`}>Current accent</p>
-        <div className="mt-3 flex items-center gap-3">
-          <span
-            className="h-10 w-10 rounded-md border border-white/35 shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_8px_18px_rgba(8,47,73,0.2)]"
-            style={{ backgroundColor: settings.color }}
-          />
-          <div>
-            <p className={`font-mono text-sm font-bold ${aeroText}`}>{settings.color.toUpperCase()}</p>
-            <p className={`text-xs ${aeroMuted}`}>{settings.transparency}% opacity</p>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <div className="mt-5 grid gap-4">
-      <div className={`${aeroCell} p-4`}>
-        <div className="flex items-center justify-between gap-3">
-          <label htmlFor="stats-panel-opacity" className={`text-sm font-bold ${aeroText}`}>
-            Panel opacity
-          </label>
-          <span className="rounded-md border border-white/10 bg-white/[0.06] px-2 py-1 font-mono text-xs text-slate-100/80">
-            {settings.transparency}%
-          </span>
-        </div>
-        <input
-          id="stats-panel-opacity"
-          type="range"
-          min="25"
-          max="95"
-          step="5"
-          value={settings.transparency}
-          onChange={(event) => onChange({ transparency: Number(event.target.value) })}
-          className="mt-4 w-full accent-sky-400"
-        />
-        <div className={`mt-2 flex justify-between text-[10px] uppercase tracking-wide ${aeroFine}`}>
-          <span>Clearer</span>
-          <span>Richer</span>
-        </div>
-      </div>
-
-      <div className={`${aeroCell} p-4`}>
-        <div className="flex items-center justify-between gap-3">
-          <div className={`flex items-center gap-2 text-sm font-bold ${aeroText}`}>
-            <Palette size={15} />
-            Accent color
-          </div>
-          <input
-            type="color"
-            value={settings.color}
-            onChange={(event) => onChange({ color: event.target.value })}
-            className="h-8 w-12 cursor-pointer rounded border border-white/25 bg-transparent"
-            aria-label="Custom profile stats accent color"
-          />
-        </div>
-        <div className="mt-4 grid grid-cols-5 gap-2">
-          {AERO_COLOR_PRESETS.map((preset) => {
-            const active = settings.color.toLowerCase() === preset.value.toLowerCase();
-            return (
-              <button
-                key={preset.value}
-                type="button"
-                onClick={() => onChange({ color: preset.value })}
-                title={preset.label}
-                aria-label={`${preset.label} profile stats accent`}
-                className={`h-10 rounded-md border transition-all ${
-                  active
-                    ? "border-white/70 shadow-[0_0_0_2px_rgba(255,255,255,0.18)]"
-                    : "border-white/20 hover:border-white/45"
-                }`}
-                style={{ backgroundColor: preset.value }}
-              />
-            );
-          })}
-        </div>
-      </div>
     </div>
   </div>
 );
@@ -585,44 +492,8 @@ const AppearanceSettingsView = ({ settings, onChange }) => (
 const UserStatsWidget = ({ stats = {} }) => {
   const [activeView, setActiveView] = useState("overview");
   const [selectedMetricId, setSelectedMetricId] = useState("taskCompletion");
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const [statPopover, setStatPopover] = useState(null);
-  const settingsPopoverRef = useRef(null);
   const statPopoverRef = useRef(null);
-  const [aeroSettings, setAeroSettings] = useState(() => {
-    if (typeof window === "undefined") return { transparency: 70, color: "#0ea5e9" };
-    try {
-      const saved = JSON.parse(localStorage.getItem("tae.profileStats.aero") || "{}");
-      return {
-        transparency: clamp(toNumber(saved.transparency) || 70, 25, 95),
-        color: /^[#][0-9a-f]{6}$/i.test(saved.color) ? saved.color : "#0ea5e9",
-      };
-    } catch {
-      return { transparency: 70, color: "#0ea5e9" };
-    }
-  });
-
-  useEffect(() => {
-    try {
-      localStorage.setItem("tae.profileStats.aero", JSON.stringify(aeroSettings));
-    } catch {
-      // localStorage can be unavailable in private or restricted browser contexts.
-    }
-  }, [aeroSettings]);
-
-  useEffect(() => {
-    if (!settingsOpen) return undefined;
-
-    const handlePointerDown = (event) => {
-      if (!settingsPopoverRef.current?.contains(event.target)) {
-        setSettingsOpen(false);
-      }
-    };
-
-    document.addEventListener("mousedown", handlePointerDown);
-    return () => document.removeEventListener("mousedown", handlePointerDown);
-  }, [settingsOpen]);
-
   useEffect(() => {
     if (!statPopover) return undefined;
 
@@ -635,33 +506,6 @@ const UserStatsWidget = ({ stats = {} }) => {
     document.addEventListener("mousedown", handlePointerDown);
     return () => document.removeEventListener("mousedown", handlePointerDown);
   }, [statPopover]);
-
-  const updateAeroSettings = (next) => {
-    setAeroSettings((current) => ({
-      ...current,
-      ...next,
-      transparency: next.transparency === undefined ? current.transparency : clamp(next.transparency, 25, 95),
-      color: next.color === undefined ? current.color : next.color,
-    }));
-  };
-
-  const aeroAlpha = aeroSettings.transparency / 100;
-  const aeroRgb = hexToRgb(aeroSettings.color).join(", ");
-  const aeroVariables = {
-    "--aero-rgb": aeroRgb,
-    "--aero-white-top": (0.06 + aeroAlpha * 0.18).toFixed(3),
-    "--aero-shell-mid": (0.08 + aeroAlpha * 0.16).toFixed(3),
-    "--aero-shell-low": (0.76 + aeroAlpha * 0.18).toFixed(3),
-    "--aero-white-panel": (0.05 + aeroAlpha * 0.17).toFixed(3),
-    "--aero-panel-mid": (0.56 + aeroAlpha * 0.26).toFixed(3),
-    "--aero-panel-low": (0.66 + aeroAlpha * 0.24).toFixed(3),
-    "--aero-white-cell": (0.05 + aeroAlpha * 0.18).toFixed(3),
-    "--aero-cell-mid": (0.34 + aeroAlpha * 0.24).toFixed(3),
-    "--aero-cell-low": (0.42 + aeroAlpha * 0.24).toFixed(3),
-    "--aero-white-icon": (0.1 + aeroAlpha * 0.24).toFixed(3),
-    "--aero-icon-mid": (0.14 + aeroAlpha * 0.2).toFixed(3),
-    "--aero-icon-low": (aeroAlpha * 0.32).toFixed(3),
-  };
 
   const model = useMemo(() => {
     const raw = stats || {};
@@ -1231,12 +1075,10 @@ const UserStatsWidget = ({ stats = {} }) => {
   const selectFromBreakdown = (metricId) => {
     setSelectedMetricId(metricId);
     setActiveView("overview");
-    setSettingsOpen(false);
   };
 
   const selectView = (view) => {
     setActiveView(view);
-    setSettingsOpen(false);
   };
 
   const openStatPopover = (event, info) => {
@@ -1250,116 +1092,70 @@ const UserStatsWidget = ({ stats = {} }) => {
     const below = rect.bottom + 10;
     const y = below + height > viewportHeight - padding ? Math.max(padding, rect.top - height - 10) : below;
 
-    setSettingsOpen(false);
     setStatPopover({ ...info, x, y });
   };
 
   return (
-    <div style={aeroVariables}>
-      <Widget
-        title="Profile Statistics"
-        className={`${aeroShell} h-full`}
-        padding="p-4 sm:p-5"
-        variant="plain"
-        titleChildren={
-          <div className="flex items-center gap-1.5">
-            <ViewButton
-              active={activeView === "overview"}
-              icon={BarChart3}
-              onClick={() => selectView("overview")}
-              title="Overview"
-            >
-              Overview
-            </ViewButton>
-            <ViewButton
-              active={activeView === "breakdown"}
-              icon={ListChecks}
-              onClick={() => selectView("breakdown")}
-              title="Breakdown"
-            >
-              Breakdown
-            </ViewButton>
-            <ViewButton active={activeView === "data"} icon={Database} onClick={() => selectView("data")} title="Data">
-              Data
-            </ViewButton>
-            <div ref={settingsPopoverRef} className="relative">
-              <ViewButton
-                active={settingsOpen}
-                icon={SlidersHorizontal}
-                onClick={() => setSettingsOpen((open) => !open)}
-                title="Display settings"
-              >
-                Settings
-              </ViewButton>
-              {settingsOpen && (
-                <div className="absolute right-0 top-[calc(100%+0.5rem)] z-50 origin-top-right">
-                  <div className="rounded-lg border border-white/10 bg-slate-950/80 p-1 shadow-[0_18px_42px_rgba(2,6,23,0.45)] backdrop-blur-xl">
-                    <AppearanceSettingsView settings={aeroSettings} onChange={updateAeroSettings} />
-                  </div>
-                </div>
-              )}
+    <div>
+      <section className="space-y-4">
+        <div className="pf-panel overflow-hidden">
+          <div className="flex flex-col items-center gap-5 p-5 text-center sm:flex-row sm:text-left">
+            <ScoreRing value={model.overallScore} />
+            <div className="min-w-0 flex-1">
+              <h3 className="text-lg font-semibold tracking-[-0.02em] text-text-main">Activity score</h3>
+              <p className="mt-1 max-w-md text-sm leading-relaxed text-text-secondary">
+                A blend of tasks, music, volumes, streaks, workouts, reading, collections, goals and budget.
+              </p>
+              <p className="mt-3 text-sm font-medium" style={{ color: getStatus(model.overallScore).color }}>
+                {getStatus(model.overallScore).label}
+              </p>
             </div>
           </div>
-        }
-      >
-        <div className="space-y-4">
-          <div className="grid gap-3 lg:grid-cols-[1fr_1.1fr]">
-            <div className={`${aeroPanel} p-4`}>
-              <p className={`text-xs font-semibold uppercase tracking-wide ${aeroFine}`}>Overall activity</p>
-              <div className="mt-3 flex items-end justify-between gap-4">
-                <div>
-                  <p className={`text-4xl font-black leading-none ${aeroText}`}>{formatPercent(model.overallScore)}</p>
-                  <p className={`mt-2 text-sm ${aeroMuted}`}>
-                    Based on tasks, music, volumes, streaks, workouts, reading, collections, goals, and budget data.
-                  </p>
-                </div>
-                <div className="hidden h-16 w-16 shrink-0 items-center justify-center rounded-full border border-white/10 bg-[rgba(var(--aero-rgb),0.16)] text-slate-100 shadow-[0_18px_34px_rgba(var(--aero-rgb),0.14)] sm:flex">
-                  <BarChart3 size={26} />
-                </div>
-              </div>
-              <div className="mt-4">
-                <ProgressBar value={model.overallScore} color="#22d3ee" />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <div className={`${aeroCell} p-3`}>
-                <p className={`text-[10px] uppercase tracking-wide ${aeroFine}`}>Lifetime tasks</p>
-                <p className={`mt-1 font-mono text-2xl font-black ${aeroText}`}>
-                  {formatNumber(model.normalized.lifetimeTasks)}
+          <div className="pf-ledger border-t border-white/[0.06]" style={{ "--pf-cols": 4 }}>
+            {[
+              ["Lifetime tasks", model.normalized.lifetimeTasks],
+              ["Music tracks", model.normalized.musicTotalTracks],
+              ["Volumes", model.normalized.totalVolumes],
+              ["Collectibles", model.normalized.collectibles],
+            ].map(([label, value]) => (
+              <div key={label} className="min-w-0">
+                <p className="truncate text-xl font-semibold tabular-nums tracking-[-0.02em] text-text-main">
+                  {formatNumber(value)}
                 </p>
+                <p className="mt-0.5 truncate text-xs text-text-secondary">{label}</p>
               </div>
-              <div className={`${aeroCell} p-3`}>
-                <p className={`text-[10px] uppercase tracking-wide ${aeroFine}`}>Music tracks</p>
-                <p className={`mt-1 font-mono text-2xl font-black ${aeroText}`}>
-                  {formatNumber(model.normalized.musicTotalTracks)}
-                </p>
-              </div>
-              <div className={`${aeroCell} p-3`}>
-                <p className={`text-[10px] uppercase tracking-wide ${aeroFine}`}>Volumes</p>
-                <p className={`mt-1 font-mono text-2xl font-black ${aeroText}`}>
-                  {formatNumber(model.normalized.totalVolumes)}
-                </p>
-              </div>
-              <div className={`${aeroCell} p-3`}>
-                <p className={`text-[10px] uppercase tracking-wide ${aeroFine}`}>Collectibles</p>
-                <p className={`mt-1 font-mono text-2xl font-black ${aeroText}`}>
-                  {formatNumber(model.normalized.collectibles)}
-                </p>
-              </div>
-            </div>
+            ))}
           </div>
+        </div>
 
           <OverallSection groups={model.overallGroups} onInfo={openStatPopover} />
 
           <div className="space-y-3">
             <div>
-              <p className={`text-xs font-semibold uppercase tracking-wide ${aeroFine}`}>Music top lists</p>
-              <p className={`mt-1 text-sm ${aeroMuted}`}>
-                Ranked from synced Spotify listening history stored in the app.
-              </p>
+              <h3 className="text-[15px] font-semibold tracking-[-0.01em] text-text-main">Listening</h3>
+              <p className={`mt-0.5 text-sm ${aeroMuted}`}>Ranked from your synced Spotify history.</p>
             </div>
             <RankedListsSection lists={model.rankedLists} onInfo={openStatPopover} />
+          </div>
+
+          <div className="flex flex-col gap-3 pt-2 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <h3 className="text-[15px] font-semibold tracking-[-0.01em] text-text-main">Metrics</h3>
+              <p className={`mt-0.5 text-sm ${aeroMuted}`}>Each score runs from 0 to 100.</p>
+            </div>
+            <div className="overflow-x-auto scrollbar-hide -mx-1 px-1">
+              <div className="pf-tabs w-max" role="tablist" aria-label="Metric views">
+                <ViewButton active={activeView === "overview"} icon={BarChart3} onClick={() => selectView("overview")} title="Overview">
+                  Overview
+                </ViewButton>
+                <ViewButton active={activeView === "breakdown"} icon={ListChecks} onClick={() => selectView("breakdown")} title="Breakdown">
+                  Breakdown
+                </ViewButton>
+                <ViewButton active={activeView === "data"} icon={Database} onClick={() => selectView("data")} title="Data">
+                  Data
+                </ViewButton>
+              </div>
+            </div>
           </div>
 
           {activeView === "overview" && (
@@ -1394,8 +1190,7 @@ const UserStatsWidget = ({ stats = {} }) => {
               onInfo={openStatPopover}
             />
           )}
-        </div>
-      </Widget>
+      </section>
       <StatInfoPopover info={statPopover} onClose={() => setStatPopover(null)} popoverRef={statPopoverRef} />
     </div>
   );

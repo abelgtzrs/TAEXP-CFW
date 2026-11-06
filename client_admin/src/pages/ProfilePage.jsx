@@ -1,9 +1,10 @@
 ﻿import { useState, useEffect } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+// eslint-disable-next-line no-unused-vars -- used as <motion.div> / <motion.span>
+import { motion, AnimatePresence, MotionConfig } from "framer-motion";
 import { Link, useParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import api, { getAssetUrl } from "../services/api";
-import { ArrowLeft, Flame, Images, Star, Award, BarChart2, LayoutGrid, Settings } from "lucide-react";
+import { ArrowLeft, Images, Award, BarChart2, LayoutGrid, Settings, Pencil } from "lucide-react";
 import { useAppearance, AVATAR_SHAPE_RADIUS, AVATAR_RING_PAD } from "../hooks/useAppearance";
 import OverviewTab from "./profile/OverviewTab";
 import CollectionsTab from "./profile/CollectionsTab";
@@ -36,32 +37,18 @@ const EMPTY_COLLECTIONS = {
   error: "",
 };
 
-function StatChip({ icon, value, label, color = "text-white/60" }) {
-  return (
-    <span className={`inline-flex items-center gap-1 text-xs font-medium ${color}`}>
-      {icon}
-      <span className="font-semibold">{value}</span>
-      <span className="text-white/30 font-normal text-[11px]">{label}</span>
-    </span>
-  );
-}
-
 function ProfileSkeleton() {
   return (
-    <div className="animate-pulse space-y-0">
-      <div className="w-full rounded-2xl bg-white/[0.06]" style={{ height: 240 }} />
-      <div className="px-4 -mt-12 flex flex-col items-center gap-3 sm:flex-row sm:items-end sm:px-5">
-        <div className="w-24 h-24 rounded-full bg-white/10 border-4 border-background shrink-0" />
-        <div className="space-y-2 pb-1">
-          <div className="h-6 w-36 bg-white/10 rounded-lg mx-auto sm:mx-0" />
-          <div className="h-3 w-24 bg-white/[0.06] rounded mx-auto sm:mx-0" />
-          <div className="flex gap-2 justify-center sm:justify-start">
-            <div className="h-4 w-12 bg-white/[0.06] rounded-full" />
-            <div className="h-4 w-12 bg-white/[0.06] rounded-full" />
-            <div className="h-4 w-12 bg-white/[0.06] rounded-full" />
-          </div>
+    <div className="animate-pulse">
+      <div className="w-full rounded-2xl bg-white/[0.05]" style={{ height: 240 }} />
+      <div className="px-4 -mt-14 flex flex-col items-center gap-4 sm:flex-row sm:items-end sm:px-6">
+        <div className="w-28 h-28 rounded-full bg-white/10 border-4 border-background shrink-0" />
+        <div className="space-y-2 pb-2">
+          <div className="h-8 w-48 bg-white/10 rounded-lg mx-auto sm:mx-0" />
+          <div className="h-3 w-32 bg-white/[0.06] rounded mx-auto sm:mx-0" />
         </div>
       </div>
+      <div className="mt-6 h-[68px] rounded-[14px] bg-white/[0.04]" />
     </div>
   );
 }
@@ -156,7 +143,7 @@ const ProfilePage = () => {
   useEffect(() => {
     try {
       localStorage.setItem("tae.profile.bannerHeightPx", String(bannerHeightPx));
-    } catch {}
+    } catch { /* storage unavailable */ }
   }, [bannerHeightPx]);
 
   const appearance = useAppearance();
@@ -179,7 +166,7 @@ const ProfilePage = () => {
   const personaAccent = user?.activeAbelPersona?.colors?.primary || "#22d3ee";
   const accent = isReadOnly ? personaAccent : appearance.accentOverride || personaAccent;
   const avatarRadius = isReadOnly ? "50%" : AVATAR_SHAPE_RADIUS[appearance.avatarShape] || "50%";
-  const ringPad = isReadOnly ? 3 : AVATAR_RING_PAD[appearance.avatarRing] || 3;
+  const ringPad = (isReadOnly ? 3 : AVATAR_RING_PAD[appearance.avatarRing] || 3) + 1;
   const avatarGlow = isReadOnly ? 45 : appearance.avatarGlow;
   const glowAlpha = Math.round((avatarGlow / 100) * 80).toString(16).padStart(2, "0");
   const avatarUrl = getAvatarUrl(user);
@@ -192,185 +179,210 @@ const ProfilePage = () => {
   const streak = dashboardStats?.activeStreaks ?? user.currentLoginStreak ?? 0;
   const visibleTabs = isReadOnly ? TABS.filter((tab) => tab.id !== "edit") : TABS;
 
+  const xp = user?.experience || 0;
+  const xpNext = user?.xpToNextLevel || 0;
+  const xpPct = xpNext > 0 ? Math.max(0, Math.min(100, (xp / xpNext) * 100)) : 0;
+  const joined = user?.createdAt
+    ? new Date(user.createdAt).toLocaleDateString("en-US", { month: "short", year: "numeric" })
+    : null;
+
+  const ledger = [
+    { key: "level", value: user.level ?? 1, sub: xpNext > 0 ? `${xp.toLocaleString()} / ${xpNext.toLocaleString()} XP` : "Level" },
+    (isReadOnly || appearance.showStreakChip) && { key: "streak", value: streak, sub: "day streak" },
+    (isReadOnly || appearance.showItemsChip) && { key: "items", value: totalCollectibles.toLocaleString(), sub: "collectibles" },
+    (isReadOnly || appearance.showBadgesChip) && {
+      key: "badges",
+      value: earnedBadges.length,
+      sub: allBadges.length ? `of ${allBadges.length} badges` : "badges",
+    },
+    joined && { key: "joined", value: joined, sub: "member since" },
+  ].filter(Boolean);
+
   return (
-    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.3 }}>
-      {isReadOnly && (
-        <Link
-          to="/profiles"
-          className="mb-3 inline-flex items-center gap-2 text-xs font-medium text-text-secondary transition-colors hover:text-white"
-        >
-          <ArrowLeft size={14} /> All profiles
-        </Link>
-      )}
-      {/* HERO */}
-      <div className="relative">
-        {/* Banner */}
-        <div
-          className="relative w-full overflow-hidden rounded-2xl transition-[height] duration-500"
-          style={{ height: bannerHeightPx }}
-        >
-          {bannerUrl ? (
-            <div
-              className="absolute inset-0"
-              style={{
-                backgroundImage: `url(${bannerUrl})`,
-                backgroundSize: user.bannerFitMode || "cover",
-                backgroundPosition: `${user.bannerPositionX ?? 50}% ${user.bannerPositionY ?? 50}%`,
-                transform: "translateZ(0)",
-              }}
-            />
-          ) : (
-            <div
-              className="absolute inset-0"
-              style={{
-                background: `radial-gradient(ellipse 90% 90% at 15% 10%, ${accent}45 0%, transparent 55%), radial-gradient(ellipse 70% 70% at 85% 85%, ${accent}25 0%, transparent 55%), linear-gradient(160deg, #0c0c14 0%, #14141f 100%)`,
-              }}
-            />
-          )}
-          {/* Persona color wash */}
-          <div
-            className="absolute inset-0"
-            style={{
-              background: `linear-gradient(145deg, ${accent}18 0%, transparent 55%)`,
-              mixBlendMode: "overlay",
-            }}
-          />
-          {/* Bottom fade */}
-          <div
-            className="absolute bottom-0 left-0 right-0 h-28"
-            style={{ background: "linear-gradient(to top, var(--color-bg) 0%, transparent 100%)" }}
-          />
-        </div>
+    <MotionConfig reducedMotion="user">
+      <motion.div
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: 0.3 }}
+        style={{ "--pf-accent": accent }}
+      >
+        {isReadOnly && (
+          <Link
+            to="/profiles"
+            className="mb-3 inline-flex items-center gap-2 text-xs font-medium text-text-secondary transition-colors hover:text-white"
+          >
+            <ArrowLeft size={14} /> All profiles
+          </Link>
+        )}
 
-        {/* Identity block */}
-        <div className="-mt-12 sm:-mt-14 px-3 sm:px-4 relative z-10">
-          <div className="flex flex-col items-center sm:flex-row sm:items-end gap-3 sm:gap-4">
-            {/* Avatar with persona accent ring */}
-            <div
-              className="shrink-0 relative"
-              style={{
-                borderRadius: avatarRadius,
-                padding: ringPad,
-                background: `linear-gradient(135deg, ${accent}, ${accent}50)`,
-                boxShadow: avatarGlow > 0 ? `0 0 20px ${accent}${glowAlpha}, 0 4px 20px rgba(0,0,0,0.55)` : "0 4px 20px rgba(0,0,0,0.55)",
-              }}
-            >
-              <div className="overflow-hidden" style={{ borderRadius: avatarRadius, padding: 2, background: "var(--color-bg)" }}>
-                <img
-                  src={avatarUrl}
-                  alt={`${user.username} avatar`}
-                  style={{ borderRadius: avatarRadius }}
-                  className="w-20 h-20 sm:w-[110px] sm:h-[110px] object-cover block"
-                />
-              </div>
+        {/* HERO */}
+        <div className="relative">
+          <div
+            className="relative w-full overflow-hidden rounded-2xl transition-[height] duration-500"
+            style={{ height: bannerHeightPx }}
+          >
+            {bannerUrl ? (
+              <motion.div
+                className="absolute inset-0"
+                initial={{ scale: 1.06 }}
+                animate={{ scale: 1 }}
+                transition={{ duration: 1.4, ease: [0.22, 1, 0.36, 1] }}
+                style={{
+                  backgroundImage: `url(${bannerUrl})`,
+                  backgroundSize: user.bannerFitMode || "cover",
+                  backgroundPosition: `${user.bannerPositionX ?? 50}% ${user.bannerPositionY ?? 50}%`,
+                }}
+              />
+            ) : (
               <div
-                className="absolute -bottom-0.5 -right-0.5 min-w-[1.5rem] h-6 rounded-full px-1.5 flex items-center justify-center text-[11px] font-black border-[2px] border-background shadow-lg leading-none"
-                style={{ background: accent, color: "#000" }}
-              >
-                {user.level}
-              </div>
-            </div>
+                className="absolute inset-0"
+                style={{
+                  background: `radial-gradient(ellipse 80% 120% at 0% 0%, ${accent}38 0%, transparent 60%), radial-gradient(ellipse 60% 90% at 100% 100%, ${accent}1c 0%, transparent 60%), var(--color-surface)`,
+                }}
+              />
+            )}
+            {/* Fades into the page so the identity block sits on solid ground. */}
+            <div
+              className="absolute inset-x-0 bottom-0 h-2/3"
+              style={{ background: "linear-gradient(to top, var(--color-bg) 0%, color-mix(in srgb, var(--color-bg) 55%, transparent) 45%, transparent 100%)" }}
+            />
+            <div className="absolute inset-0 rounded-2xl pointer-events-none" style={{ boxShadow: "inset 0 0 0 1px rgba(255,255,255,0.06)" }} />
+          </div>
 
-            {/* Name, title, stats */}
-            <div className="flex-1 text-center sm:text-left pb-0.5 min-w-0">
-              <div className="flex items-baseline justify-center sm:justify-start gap-2 flex-wrap">
-                <h1 className="text-2xl sm:text-[1.75rem] font-black text-white tracking-tight leading-none">
+          {/* Identity */}
+          <div className="-mt-16 sm:-mt-20 px-3 sm:px-6 relative z-10">
+            <div className="flex flex-col items-center sm:flex-row sm:items-end gap-4 sm:gap-6">
+              <div
+                className="pf-ring shrink-0 relative"
+                role="img"
+                aria-label={xpNext > 0 ? `Level ${user.level}, ${Math.round(xpPct)}% to next level` : `Level ${user.level}`}
+                style={{
+                  "--pf-xp": xpPct,
+                  borderRadius: avatarRadius,
+                  padding: ringPad,
+                  boxShadow:
+                    avatarGlow > 0
+                      ? `0 0 28px ${accent}${glowAlpha}, 0 12px 32px rgba(0,0,0,0.5)`
+                      : "0 12px 32px rgba(0,0,0,0.5)",
+                }}
+              >
+                <div className="overflow-hidden" style={{ borderRadius: avatarRadius, padding: 3, background: "var(--color-bg)" }}>
+                  <img
+                    src={avatarUrl}
+                    alt=""
+                    style={{ borderRadius: avatarRadius }}
+                    className="w-24 h-24 sm:w-[128px] sm:h-[128px] object-cover block"
+                  />
+                </div>
+                <div
+                  className="absolute -bottom-1 left-1/2 -translate-x-1/2 h-6 rounded-full px-2.5 flex items-center text-[11px] font-bold tabular-nums leading-none shadow-lg"
+                  style={{ background: accent, color: "#000", boxShadow: "0 0 0 3px var(--color-bg)" }}
+                >
+                  Lv {user.level}
+                </div>
+              </div>
+
+              <div className="flex-1 min-w-0 text-center sm:text-left sm:pb-2">
+                {user?.equippedTitle?.titleBase?.name && (
+                  <p className="mb-1.5 text-[13px] font-medium" style={{ color: accent }}>
+                    {user.equippedTitle.titleBase.name}
+                  </p>
+                )}
+                <h1 className="text-[2rem] sm:text-[2.75rem] font-bold text-white tracking-[-0.035em] leading-[0.95] break-words">
                   {user.username}
                 </h1>
-                {user?.equippedTitle?.titleBase?.name && (
-                  <span
-                    className="text-[11px] font-semibold px-2 py-0.5 rounded-full border leading-tight"
-                    style={{
-                      color: accent,
-                      borderColor: `${accent}45`,
-                      background: `${accent}12`,
-                    }}
-                  >
-                    <Star size={9} className="inline mr-0.5 -mt-px" />
-                    {user.equippedTitle.titleBase.name}
-                  </span>
+                {user?.motto && (
+                  <p className="mt-2.5 text-sm text-text-secondary leading-snug max-w-md mx-auto sm:mx-0">{user.motto}</p>
                 )}
               </div>
 
-              {user?.motto && (
-                <p className="mt-1 text-sm text-white/38 italic leading-snug max-w-xs mx-auto sm:mx-0 truncate">
-                  &ldquo;{user.motto}&rdquo;
-                </p>
+              {!isReadOnly && (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("edit")}
+                  className="dash-btn !min-h-[38px] !px-4 !text-[13px] !rounded-[10px] sm:mb-2 backdrop-blur-md"
+                >
+                  <Pencil size={13} /> Edit profile
+                </button>
               )}
-
-              <div className="mt-2 flex items-center justify-center sm:justify-start gap-3 flex-wrap">
-                {(isReadOnly || appearance.showStreakChip) && <StatChip icon={<Flame size={12} />} value={`${streak}d`} label="streak" color="text-amber-400" />}
-                {(isReadOnly || appearance.showItemsChip) && <StatChip icon={<Images size={12} />} value={totalCollectibles} label="items" color="text-sky-400" />}
-                {(isReadOnly || appearance.showBadgesChip) && earnedBadges.length > 0 && (
-                  <StatChip
-                    icon={<Award size={12} />}
-                    value={earnedBadges.length}
-                    label="badges"
-                    color="text-violet-400"
-                  />
-                )}
-              </div>
             </div>
           </div>
         </div>
-      </div>
 
-      {/* TAB BAR */}
-      <div className="mt-4 border-b border-white/[0.07]">
-        <nav className="overflow-x-auto scrollbar-hide">
-          <div className="flex px-3 sm:px-4 min-w-max">
-            {visibleTabs.map(({ id, label, Icon }) => {
+        {/* LEDGER */}
+        <div className="pf-panel pf-ledger mt-6 overflow-hidden" style={{ "--pf-cols": ledger.length }}>
+          {ledger.map(({ key, value, sub }) => (
+            <div key={key} className="min-w-0">
+              <p className="text-lg sm:text-xl font-semibold text-text-main tabular-nums tracking-[-0.02em] leading-tight truncate">
+                {value}
+              </p>
+              <p className="mt-0.5 text-xs text-text-secondary truncate">{sub}</p>
+              {key === "level" && xpNext > 0 && (
+                <div className="dash-meter mt-2 !h-[3px]">
+                  <span style={{ width: `${xpPct}%`, background: accent }} />
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+
+        {/* TABS */}
+        <nav className="mt-5 overflow-x-auto scrollbar-hide -mx-1 px-1" aria-label="Profile sections">
+          <div className="pf-tabs w-max" role="tablist">
+            {// eslint-disable-next-line no-unused-vars -- Icon is rendered as <Icon>
+            visibleTabs.map(({ id, label, Icon }) => {
               const isActive = activeTab === id;
               return (
                 <button
                   key={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
                   onClick={() => setActiveTab(id)}
-                  className={`relative flex items-center gap-1.5 px-3 sm:px-4 py-3 text-xs sm:text-sm font-medium transition-colors whitespace-nowrap select-none ${
-                    isActive ? "text-white" : "text-white/35 hover:text-white/65"
-                  }`}
+                  className={isActive ? "is-active" : ""}
                 >
-                  <Icon size={13} className="shrink-0" />
-                  {label}
                   {isActive && (
                     <motion.span
-                      layoutId="tab-underline"
-                      className="absolute bottom-[-1px] left-0 right-0 h-[2px] rounded-t-full"
-                      style={{ background: accent }}
-                      transition={{ type: "spring", stiffness: 420, damping: 38 }}
+                      layoutId="profile-tab-pill"
+                      className="pf-tab-pill"
+                      transition={{ type: "spring", stiffness: 480, damping: 40 }}
                     />
                   )}
+                  <Icon size={14} className="relative shrink-0" style={isActive ? { color: accent } : undefined} />
+                  <span className="relative">{label}</span>
                 </button>
               );
             })}
           </div>
         </nav>
-      </div>
 
-      {/* TAB CONTENT */}
-      <div className="pt-5 pb-12">
-        <AnimatePresence mode="wait" initial={false}>
-          {activeTab === "overview" && (
-            <OverviewTab
-              key="overview"
-              allBadges={allBadges}
-              earnedBadges={earnedBadges}
-              user={user}
-              onEditClick={isReadOnly ? undefined : () => setActiveTab("edit")}
-            />
-          )}
-          {activeTab === "collections" && (
-            <CollectionsTab key="collections" collectionsState={collectionsState} accent={accent} />
-          )}
-          {activeTab === "badges" && (
-            <BadgesTab key="badges" allBadges={allBadges} earnedBadges={earnedBadges} user={user} />
-          )}
-          {activeTab === "stats" && <StatsTab key="stats" stats={dashboardStats} />}
-          {!isReadOnly && activeTab === "edit" && (
-            <EditTab key="edit" bannerHeightPx={bannerHeightPx} setBannerHeightPx={setBannerHeightPx} accent={accent} />
-          )}
-        </AnimatePresence>
-      </div>
-    </motion.div>
+        {/* TAB CONTENT */}
+        <div className="pt-5 pb-12">
+          <AnimatePresence mode="wait" initial={false}>
+            {activeTab === "overview" && (
+              <OverviewTab
+                key="overview"
+                allBadges={allBadges}
+                earnedBadges={earnedBadges}
+                user={user}
+                accent={accent}
+                onShowBadges={() => setActiveTab("badges")}
+              />
+            )}
+            {activeTab === "collections" && (
+              <CollectionsTab key="collections" collectionsState={collectionsState} accent={accent} />
+            )}
+            {activeTab === "badges" && (
+              <BadgesTab key="badges" allBadges={allBadges} earnedBadges={earnedBadges} user={user} />
+            )}
+            {activeTab === "stats" && <StatsTab key="stats" stats={dashboardStats} />}
+            {!isReadOnly && activeTab === "edit" && (
+              <EditTab key="edit" bannerHeightPx={bannerHeightPx} setBannerHeightPx={setBannerHeightPx} accent={accent} />
+            )}
+          </AnimatePresence>
+        </div>
+      </motion.div>
+    </MotionConfig>
   );
 };
 
