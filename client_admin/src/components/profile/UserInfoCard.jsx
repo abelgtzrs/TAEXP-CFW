@@ -2,7 +2,8 @@
 import Widget from "../ui/Widget";
 import { Camera, MapPin, Globe, MessageSquare, Zap, Pencil, Check, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, memo } from "react";
-import api, { getAssetUrl } from "../../services/api";
+import api from "../../services/api";
+import { getAvatarUrl } from "../../utils/avatar";
 
 const AvatarUploader = memo(function AvatarUploader({ src, username, onPick, uploading }) {
   return (
@@ -161,9 +162,7 @@ const UserInfoCard = () => {
     }
   };
 
-  const avatarSrc = user.profilePicture
-    ? getAssetUrl(user.profilePicture)
-    : `https://api.dicebear.com/8.x/pixel-art/svg?seed=${user?.username || "user"}`;
+  const avatarSrc = getAvatarUrl(user);
 
   return (
     <Widget title="" padding="p-0" className="overflow-hidden">

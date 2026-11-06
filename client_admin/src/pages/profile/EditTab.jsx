@@ -7,6 +7,7 @@ import {
   User, Image as ImageIcon, Camera, Palette, Award, Layers, Upload, RotateCcw, Check, X,
   Zap, Sparkles,
 } from "lucide-react";
+import { getAvatarUrl } from "../../utils/avatar";
 
 // ─── Shared primitives ────────────────────────────────────────────────────────
 
@@ -398,9 +399,7 @@ function BannerSection({ user, setUser, accent, bannerHeightPx, setBannerHeightP
 function AvatarSection({ user, setUser, accent }) {
   const [uploading, setUploading] = useState(false);
   const avatarInputRef = useRef(null);
-  const avatarUrl = user?.profilePicture
-    ? getAssetUrl(user.profilePicture)
-    : `https://api.dicebear.com/8.x/pixel-art/svg?seed=${user?.username || "user"}`;
+  const avatarUrl = getAvatarUrl(user);
 
   const handleAvatarChange = async (e) => {
     const file = e.target.files?.[0];

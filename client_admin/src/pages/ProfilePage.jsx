@@ -10,6 +10,7 @@ import CollectionsTab from "./profile/CollectionsTab";
 import BadgesTab from "./profile/BadgesTab";
 import StatsTab from "./profile/StatsTab";
 import EditTab from "./profile/EditTab";
+import { getAvatarUrl } from "../utils/avatar";
 
 /**
  * ProfilePage - Redesigned user profile dashboard.
@@ -181,9 +182,7 @@ const ProfilePage = () => {
   const ringPad = isReadOnly ? 3 : AVATAR_RING_PAD[appearance.avatarRing] || 3;
   const avatarGlow = isReadOnly ? 45 : appearance.avatarGlow;
   const glowAlpha = Math.round((avatarGlow / 100) * 80).toString(16).padStart(2, "0");
-  const avatarUrl = user?.profilePicture
-    ? getAssetUrl(user.profilePicture)
-    : `https://api.dicebear.com/8.x/pixel-art/svg?seed=${user?.username || "user"}`;
+  const avatarUrl = getAvatarUrl(user);
   const bannerUrl = getAssetUrl(user?.bannerImage, null);
   const totalCollectibles =
     (user?.pokemonCollection?.length || 0) +

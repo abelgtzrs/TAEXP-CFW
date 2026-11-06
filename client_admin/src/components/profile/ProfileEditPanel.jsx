@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../../context/AuthContext";
 import api, { getAssetUrl } from "../../services/api";
 import StyledButton from "../ui/StyledButton";
+import { getAvatarUrl } from "../../utils/avatar";
 
 export default function ProfileEditPanel() {
   const { user, setUser } = useAuth();
@@ -55,9 +56,7 @@ export default function ProfileEditPanel() {
   }, []);
 
   const bannerUrl = getAssetUrl(user?.bannerImage, null);
-  const avatarUrl = user?.profilePicture
-    ? getAssetUrl(user.profilePicture)
-    : `https://api.dicebear.com/8.x/pixel-art/svg?seed=${user?.username || "user"}`;
+  const avatarUrl = getAvatarUrl(user);
 
   const pushBannerSettings = async (updates) => {
     try {

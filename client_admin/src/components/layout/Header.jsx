@@ -18,7 +18,7 @@ import {
 import { useState, useRef, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { useAuth } from "../../context/AuthContext";
-import api, { getAssetUrl } from "../../services/api";
+import api from "../../services/api";
 import { Link } from "react-router-dom";
 import ClockWidget from "../dashboard/ClockWidget";
 import CalendarWidget from "../dashboard/CalendarWidget";
@@ -32,6 +32,7 @@ import {
   deleteVersion,
   formatDate,
 } from "../../services/dailyDraftsService";
+import { getAvatarUrl } from "../../utils/avatar";
 
 const Header = ({ forcedHeight }) => {
   const { user, logout, setUser } = useAuth();
@@ -740,9 +741,7 @@ const Header = ({ forcedHeight }) => {
             <div className="relative w-8 h-8 sm:w-9 sm:h-9">
               <img
                 src={
-                  user?.profilePicture
-                    ? getAssetUrl(user.profilePicture)
-                    : `https://api.dicebear.com/8.x/pixel-art/svg?seed=${user?.username || "user"}`
+                  getAvatarUrl(user)
                 }
                 alt="User Avatar"
                 className="w-full h-full rounded-full object-cover border border-primary/40 shadow-md shadow-primary/20 ring-1 ring-primary/10"

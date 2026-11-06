@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { CalendarDays, MapPin, Search, Users } from "lucide-react";
 import PageHeader from "../components/ui/PageHeader";
-import api, { getAssetUrl } from "../services/api";
+import api from "../services/api";
+import { getAvatarUrl } from "../utils/avatar";
 
 const ProfilesPage = () => {
   const [profiles, setProfiles] = useState([]);
@@ -73,9 +74,7 @@ const ProfilesPage = () => {
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {filteredProfiles.map((profile) => {
-            const avatarUrl = profile.profilePicture
-              ? getAssetUrl(profile.profilePicture)
-              : `https://api.dicebear.com/8.x/pixel-art/svg?seed=${encodeURIComponent(profile.username)}`;
+            const avatarUrl = getAvatarUrl(profile);
             const joined = profile.createdAt
               ? new Date(profile.createdAt).toLocaleDateString("en-US", { month: "short", year: "numeric" })
               : null;
