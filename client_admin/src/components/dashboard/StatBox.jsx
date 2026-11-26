@@ -1,4 +1,5 @@
 import { ArrowUpRight, ArrowDownRight } from "lucide-react";
+import CountUp from "../ui/CountUp";
 
 // Lightweight inline sparkline. Pass an array of numbers in `trend`.
 const Sparkline = ({ data = [], height = 28, stroke = "#60a5fa", fill = "rgba(96,165,250,0.12)" }) => {
@@ -70,7 +71,7 @@ const StatBox = ({
           {loading ? (
             <span className="skeleton-shimmer h-6 w-14" />
           ) : (
-            <p className="text-[22px] font-semibold text-text-main leading-none tracking-tight tabular-nums">{value}</p>
+            <p className="text-[22px] font-semibold text-text-main leading-none tracking-tight tabular-nums"><CountUp value={value} /></p>
           )}
           {!loading && Array.isArray(trend) && trend.length > 1 && (
             <div className="w-20 h-6 shrink-0 opacity-70 transition-opacity group-hover:opacity-100">
@@ -97,7 +98,7 @@ const StatBox = ({
         <span className="skeleton-shimmer h-8 w-20 mb-1" />
       ) : (
         <p className="text-3xl mb-1 font-semibold text-text-main transition-transform duration-300 group-hover:scale-[1.03] origin-left">
-          {value}
+          <CountUp value={value} />
         </p>
       )}
       {!loading && Array.isArray(trend) && trend.length > 1 && (

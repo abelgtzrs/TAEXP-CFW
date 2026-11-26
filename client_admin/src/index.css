@@ -31,6 +31,30 @@
   :root { transition: none; }
 }
 
+/* --- Shared motion: one curve, three durations --- */
+:root {
+  --ease-out-premium: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 140ms;
+  --dur-base: 220ms;
+  --dur-slow: 320ms;
+}
+@keyframes route-enter { from { opacity: 0; transform: translateY(8px); } }
+@keyframes pop-enter { from { opacity: 0; transform: translateY(-4px) scale(0.98); } }
+/* No fill-mode forwards, so no transform lingers to trap position:fixed modals */
+.route-enter { animation: route-enter var(--dur-slow) var(--ease-out-premium) backwards; }
+.pop-enter { transform-origin: top; animation: pop-enter var(--dur-base) var(--ease-out-premium) backwards; }
+/* :where keeps specificity at 0 so any component's own transform/transition wins */
+:where(button, [role="button"], .admin-toolbar-button) {
+  transition-property: color, background-color, border-color, opacity, transform;
+  transition-duration: var(--dur-fast);
+  transition-timing-function: var(--ease-out-premium);
+}
+:where(button:not(:disabled), [role="button"], .admin-toolbar-button):active { transform: scale(0.97); }
+@media (prefers-reduced-motion: reduce) {
+  .route-enter, .pop-enter { animation: none; }
+  :where(button:not(:disabled), [role="button"], .admin-toolbar-button):active { transform: none; }
+}
+
 /* Glassmorphism variables (editable via Profile > Edit) */
 :root {
   --glass-blur: 8px; /* default blur for translucent elements */
@@ -609,7 +633,7 @@
   justify-content: space-between;
   align-items: center;
   gap: 12px;
-  padding-bottom: 20px;
+  padding-bottom: 16px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 .admin-toolbar-button {
@@ -630,6 +654,70 @@
   border-color: color-mix(in srgb, var(--color-primary) 40%, transparent);
   background: color-mix(in srgb, var(--color-primary) 6%, var(--color-surface));
 }
+/* --- Dashboard login streak figure --- */
+.streak-figure {
+  flex: 0 1 360px;
+  min-width: 288px;
+  padding-left: 20px;
+  border-left: 1px solid rgba(255, 255, 255, 0.08);
+}
+.dashboard-toolbar__end { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+.streak-figure__top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.streak-figure__value { display: flex; align-items: baseline; gap: 8px; }
+.streak-figure__num {
+  font-family: Charter, "Bitstream Charter", "Iowan Old Style", "Sitka Text", Cambria, Georgia, serif;
+  font-size: 32px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: lining-nums tabular-nums;
+  color: var(--color-text-main);
+}
+.streak-figure__unit { font-size: 13px; color: var(--color-text-secondary); }
+.streak-figure__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding-top: 4px;
+  font-size: 12px;
+  color: #6ee7b7;
+}
+.streak-figure__count {
+  min-height: 32px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: var(--color-text-main);
+  color: var(--color-surface);
+  font-size: 12px;
+  font-weight: 500;
+  transition: opacity 160ms;
+}
+.streak-figure__count:hover { opacity: 0.9; }
+.streak-figure__count:disabled { opacity: 0.6; cursor: not-allowed; }
+.streak-figure__count:focus-visible { outline: 2px solid var(--color-text-main); outline-offset: 2px; }
+.streak-figure__meter {
+  height: 4px;
+  margin-top: 8px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.06);
+  overflow: hidden;
+}
+.streak-figure__meter > span {
+  display: block;
+  height: 100%;
+  background: var(--color-primary);
+  transform-origin: left;
+  transition: transform 600ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.streak-figure__meta { margin-top: 4px; font-variant-numeric: tabular-nums; }
+.streak-figure__meta .is-risk { color: #fbbf24; }
+/* Inside the header popover the figure needs no divider or fixed width. */
+.header-streak-pop .streak-figure { min-width: 0; padding: 0; border: 0; }
+@media (max-width: 640px) {
+  .dashboard-toolbar__end { width: 100%; }
+  .streak-figure { flex-basis: 100%; padding: 12px 0 0; border-left: 0; border-top: 1px solid rgba(255, 255, 255, 0.08); }
+}
+
 .dashboard-section-heading {
   display: flex;
   align-items: center;

@@ -4,7 +4,7 @@ import { SlidersHorizontal } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { useLayout } from "../context/LayoutContext";
 import api from "../services/api";
-import { emitToast } from "../utils/toastBus";
+import { STREAK_EVENT, tickStreak } from "../services/streakService";
 
 // UI Components
 import PageHeader from "../components/ui/PageHeader";
@@ -92,35 +92,26 @@ const DashboardPage = () => {
     fetchAll();
   }, []);
 
+  // A tick from here or from the header streak button: sync state and refresh stats.
+  useEffect(() => {
+    const onStreak = async (e) => {
+      setStreakStatus((prev) => ({ ...prev, ...e.detail }));
+      setShowStreakModal(false);
+      try {
+        const statsRes = await api.get("/users/me/dashboard-stats");
+        setStats(statsRes.data.data);
+      } catch (err) {
+        console.error("Failed to refresh stats after streak tick:", err);
+      }
+    };
+    window.addEventListener(STREAK_EVENT, onStreak);
+    return () => window.removeEventListener(STREAK_EVENT, onStreak);
+  }, []);
+
   const handleTickStreak = async () => {
     try {
       setTicking(true);
-      const res = await api.post("/users/me/streak/tick");
-      const data = res.data?.data || {};
-      setStreakStatus((prev) => ({ ...prev, ...data }));
-      setShowStreakModal(false);
-      if (data.awardedBadge && (data.awardedBadge.name || data.awardedBadge.badgeId)) {
-        const serverBaseUrl = (import.meta.env.VITE_API_BASE_URL || "http://localhost:5000/api").split("/api")[0];
-        const img = data.awardedBadge.spriteSmallUrl || data.awardedBadge.imageUrl || "";
-        const imageUrl = img?.startsWith("http") ? img : img ? `${serverBaseUrl}${img}` : undefined;
-        emitToast({
-          title: "Badge Unlocked!",
-          message: data.awardedBadge.name || data.awardedBadge.badgeId,
-          imageUrl,
-          tag: "BADGE",
-        });
-
-        // Keep auth context in sync so Profile shows newly obtained badges immediately.
-        try {
-          const meRes = await api.get("/auth/me");
-          setUser(meRes.data?.data || null);
-        } catch (syncErr) {
-          console.warn("Failed to sync user after badge award:", syncErr);
-        }
-      }
-      // Refresh dashboard stats to reflect new streak immediately
-      const statsRes = await api.get("/users/me/dashboard-stats");
-      setStats(statsRes.data.data);
+      await tickStreak(setUser);
     } catch (err) {
       console.error("Failed to tick streak:", err);
     } finally {
@@ -244,13 +235,14 @@ const DashboardPage = () => {
                   <span className={`dashboard-status-dot ${loading ? "is-pending" : ""}`} aria-hidden="true" />
                   {loading ? "Syncing" : "Live"}
                 </span>
-                <span className="tabular-nums">Streak {streakStatus.currentLoginStreak || 0}d</span>
               </span>
             }
           />
-          <Link to="/dashboard/layout-editor" className="admin-toolbar-button">
-            <SlidersHorizontal size={14} aria-hidden="true" /> Configure widgets
-          </Link>
+          <div className="dashboard-toolbar__end">
+            <Link to="/dashboard/layout-editor" className="admin-toolbar-button">
+              <SlidersHorizontal size={14} aria-hidden="true" /> Configure widgets
+            </Link>
+          </div>
         </div>
         {/* --- Main Dashboard Grid --- */}
         <div className="relative flex flex-col gap-8">

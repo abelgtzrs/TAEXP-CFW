@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import CountUp from "../ui/CountUp";
 import {
   Award,
   BarChart3,
@@ -88,7 +89,7 @@ const ScoreRing = ({ value }) => {
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
         <span className="text-[2rem] font-semibold tabular-nums tracking-[-0.03em] leading-none text-text-main">
-          {Math.round(clamp(value))}
+          <CountUp value={Math.round(clamp(value))} duration={1.3} />
         </span>
         <span className="mt-1 text-[11px] text-text-secondary">of 100</span>
       </div>
@@ -200,7 +201,7 @@ const OverallCard = ({ group, onInfo }) => {
             <p className={`truncate text-xs ${aeroMuted}`}>{group.summary}</p>
           </div>
         </div>
-        <p className={`tabular-nums text-2xl font-semibold leading-none ${aeroText}`}>{group.value}</p>
+        <p className={`tabular-nums text-2xl font-semibold leading-none ${aeroText}`}><CountUp value={group.value} /></p>
       </button>
       <div className="mt-4 grid grid-cols-2 gap-x-5">
         {group.stats.map((stat) => (

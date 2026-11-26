@@ -1,5 +1,6 @@
 import { useRef, useCallback, useEffect } from "react";
 import { NavLink } from "react-router-dom";
+import { motion } from "framer-motion";
 import { useAuth } from "../../context/AuthContext";
 import {
   LayoutDashboard,
@@ -52,13 +53,25 @@ const BottomNavItem = ({ to, icon: Icon, label, onClick, dragging }) => {
         if (dragging.current) e.preventDefault();
       }}
       className={({ isActive }) =>
-        `shrink-0 min-w-[68px] h-full px-2 flex flex-col items-center justify-center transition-colors ${
+        `relative shrink-0 min-w-[68px] h-full px-2 flex flex-col items-center justify-center transition-colors ${
           isActive ? "text-primary" : "text-text-secondary hover:text-white"
         }`
       }
     >
-      <Icon size={18} />
-      <span className="text-[10px] mt-1 whitespace-nowrap">{label}</span>
+      {({ isActive }) => (
+        <>
+          {isActive && (
+            <motion.span
+              layoutId="bottom-nav-indicator"
+              className="absolute inset-x-3 top-0 h-0.5 rounded-full bg-primary"
+              transition={{ type: "spring", stiffness: 520, damping: 40, mass: 0.8 }}
+              aria-hidden="true"
+            />
+          )}
+          <Icon size={18} />
+          <span className="text-[10px] mt-1 whitespace-nowrap">{label}</span>
+        </>
+      )}
     </NavLink>
   );
 };

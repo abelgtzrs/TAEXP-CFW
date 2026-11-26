@@ -1,7 +1,7 @@
 import {
   CalendarDays,
   Search,
-  Mail,
+  Flame,
   User,
   LogOut,
   FileText,
@@ -24,6 +24,8 @@ import ClockWidget from "../dashboard/ClockWidget";
 import CalendarWidget from "../dashboard/CalendarWidget";
 import SpotifyWidget from "../dashboard/SpotifyWidget";
 import PokemonPopover from "./components/PokemonPopover";
+import StreakHeaderFigure from "../dashboard/StreakHeaderFigure";
+import { getStreakStatus, STREAK_EVENT, tickStreak } from "../../services/streakService";
 import {
   listDates,
   getHistory,
@@ -68,6 +70,10 @@ const Header = ({ forcedHeight }) => {
   const [customIncrement, setCustomIncrement] = useState({ index: null, val: "" });
   const spotifyHoverTimer = useRef(null);
   const headerCalendarRef = useRef(null);
+  const [streak, setStreak] = useState({});
+  const [streakOpen, setStreakOpen] = useState(false);
+  const [streakTicking, setStreakTicking] = useState(false);
+  const streakRef = useRef(null);
 
   // Construct the base URL for the server to correctly resolve image paths
   const serverBaseUrl = (import.meta.env.VITE_API_BASE_URL || "http://localhost:5000/api").split("/api")[0];
@@ -168,6 +174,34 @@ const Header = ({ forcedHeight }) => {
     };
   }, [user?.spotifyConnected]);
 
+  // Login streak: fetch on mount and each time the popover opens; ticks anywhere update it via STREAK_EVENT.
+  useEffect(() => {
+    if (!user) return;
+    getStreakStatus()
+      .then(setStreak)
+      .catch((err) => console.error("Failed to load streak:", err));
+  }, [user?._id, streakOpen]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    const onStreak = (e) => setStreak((prev) => ({ ...prev, ...e.detail }));
+    window.addEventListener(STREAK_EVENT, onStreak);
+    return () => window.removeEventListener(STREAK_EVENT, onStreak);
+  }, []);
+
+  useEffect(() => {
+    if (!streakOpen) return;
+    const onDocClick = (e) => {
+      if (streakRef.current && !streakRef.current.contains(e.target)) setStreakOpen(false);
+    };
+    const onKeyDown = (e) => e.key === "Escape" && setStreakOpen(false);
+    document.addEventListener("mousedown", onDocClick);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onDocClick);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [streakOpen]);
+
   useEffect(() => {
     if (!headerCalendarOpen) return;
 
@@ -231,7 +265,6 @@ const Header = ({ forcedHeight }) => {
 
   // Keep header compact; Pokémon now render inside a popover
   const computedHeight = forcedHeight ? forcedHeight : 48;
-  const mailButtonRef = useRef(null);
   return (
     <header
       className="relative bg-surface/90 backdrop-blur-xl border-b border-white/[0.07] px-3 py-1.5 flex items-center justify-between sticky top-0 z-40 transition-[height] duration-200 ease-out"
@@ -268,7 +301,7 @@ const Header = ({ forcedHeight }) => {
             <div
               role="dialog"
               aria-label="Clock"
-              className="absolute left-0 top-full mt-2 z-50 w-[min(94vw,520px)]"
+              className="pop-enter absolute left-0 top-full mt-2 z-50 w-[min(94vw,520px)]"
               onMouseEnter={() => {
                 if (calendarHoverTimer.current) {
                   clearTimeout(calendarHoverTimer.current);
@@ -315,7 +348,7 @@ const Header = ({ forcedHeight }) => {
             <div
               role="dialog"
               aria-label="Spotify"
-              className="absolute left-0 top-full mt-2 z-50 w-[min(94vw,520px)]"
+              className="pop-enter absolute left-0 top-full mt-2 z-50 w-[min(94vw,520px)]"
               onMouseEnter={() => {
                 if (spotifyHoverTimer.current) {
                   clearTimeout(spotifyHoverTimer.current);
@@ -357,12 +390,45 @@ const Header = ({ forcedHeight }) => {
 
       {/* Right Side: Action Icons and User Profile */}
       <div className="flex items-center space-x-2">
-        <button
-          ref={mailButtonRef}
-          className="p-2 rounded-xl text-white/60 hover:bg-white/10 hover:text-primary transition-all duration-300 hover:scale-105 active:scale-95"
-        >
-          <Mail size={16} />
-        </button>
+        <div className="relative" ref={streakRef}>
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            aria-expanded={streakOpen}
+            aria-label={`Login streak: ${streak.currentLoginStreak || 0} days`}
+            onClick={() => setStreakOpen((v) => !v)}
+            title="Login streak"
+            className={`flex items-center gap-1 px-2 py-1.5 rounded-xl transition-all duration-300 hover:scale-105 active:scale-95 ${
+              streakOpen ? "bg-primary/20 text-primary hover:bg-primary/30" : "text-white/70 hover:bg-white/10 hover:text-white"
+            }`}
+          >
+            <Flame size={16} className={streak.countedToday === false ? "text-amber-400" : undefined} />
+            <span className="text-xs font-semibold tabular-nums">{streak.currentLoginStreak || 0}</span>
+          </button>
+          {streakOpen && (
+            <div role="dialog" aria-label="Login streak" className="pop-enter header-streak-pop absolute right-0 mt-2 z-50 w-[min(94vw,360px)]">
+              <div className="rounded-xl bg-black/85 backdrop-blur-xl border border-white/15 shadow-2xl p-4">
+                <StreakHeaderFigure
+                  current={streak.currentLoginStreak}
+                  best={streak.longestLoginStreak}
+                  countedToday={streak.countedToday !== false}
+                  loading={streak.currentLoginStreak === undefined}
+                  ticking={streakTicking}
+                  onCount={async () => {
+                    setStreakTicking(true);
+                    try {
+                      await tickStreak(setUser);
+                    } catch (err) {
+                      console.error("Failed to tick streak:", err);
+                    } finally {
+                      setStreakTicking(false);
+                    }
+                  }}
+                />
+              </div>
+            </div>
+          )}
+        </div>
         <div className="relative" ref={headerCalendarRef}>
           <button
             type="button"
@@ -379,7 +445,7 @@ const Header = ({ forcedHeight }) => {
             <CalendarDays size={16} />
           </button>
           {headerCalendarOpen && (
-            <div role="dialog" aria-label="Calendar" className="absolute right-0 mt-2 z-50 w-[min(94vw,520px)]">
+            <div role="dialog" aria-label="Calendar" className="pop-enter absolute right-0 mt-2 z-50 w-[min(94vw,520px)]">
               <div className="rounded-xl bg-black/85 backdrop-blur-xl border border-white/15 shadow-2xl p-1 sm:p-2 max-h-[78vh] overflow-auto">
                 <CalendarWidget />
               </div>
@@ -598,7 +664,7 @@ const Header = ({ forcedHeight }) => {
             <div
               role="dialog"
               aria-label="Yearly Goals"
-              className="absolute right-0 mt-2 z-50 w-[300px]"
+              className="pop-enter absolute right-0 mt-2 z-50 w-[300px]"
               onMouseEnter={() => {
                 if (goalsHoverTimer.current) {
                   clearTimeout(goalsHoverTimer.current);

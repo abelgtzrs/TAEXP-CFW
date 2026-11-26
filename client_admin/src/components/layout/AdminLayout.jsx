@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Outlet, Link, NavLink } from "react-router-dom";
+import { Outlet, Link, NavLink, useLocation } from "react-router-dom";
 // eslint-disable-next-line no-unused-vars -- used as <motion.span>, which this lint config doesn't count
 import { motion, MotionConfig } from "framer-motion";
 import { useAuth } from "../../context/AuthContext";
@@ -97,6 +97,7 @@ const LayoutToggleButton = ({ isSidebarCollapsed }) => {
 
 const AdminLayout = () => {
   const { user, logout } = useAuth();
+  const { pathname } = useLocation();
   // Default: expanded on desktop (lg: >=1024px), collapsed on smaller screens
   // On mobile (<1024px), we treat "collapsed" as hidden/drawer closed, and !collapsed as drawer open
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(() => {
@@ -776,14 +777,16 @@ const AdminLayout = () => {
           }}
         >
           <div className="flex-1 overflow-y-auto p-3 sm:p-5 lg:p-7 min-h-0">
-            <div className="mx-auto w-full" style={{ maxWidth: 1600 }}>
+            <div key={pathname} className="route-enter mx-auto w-full" style={{ maxWidth: 1600 }}>
               <Outlet />
             </div>
           </div>
         </main>
 
         {/* Mobile Bottom Navigation */}
-        <BottomNav onMenuClick={toggleSidebar} />
+        <MotionConfig reducedMotion="user">
+          <BottomNav onMenuClick={toggleSidebar} />
+        </MotionConfig>
 
         {/* Mobile Sidebar Overlay - Close when clicking outside */}
         {!isSidebarCollapsed && isMobile && (

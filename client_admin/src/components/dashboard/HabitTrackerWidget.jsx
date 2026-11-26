@@ -143,6 +143,16 @@ const HabitTrackerWidget = () => {
     return today.toDateString() === lastCompletion.toDateString();
   };
 
+  // The server only resets a streak on the next completion, so a missed day leaves a stale number.
+  // A streak is active only if the habit was done today or yesterday.
+  const activeStreak = (habit) => {
+    if (!habit?.lastCompletedDate || !(habit.streak > 0)) return 0;
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    const last = new Date(habit.lastCompletedDate).toDateString();
+    return isCompletedToday(habit) || last === yesterday.toDateString() ? habit.streak : 0;
+  };
+
   const shownHabits = habits.filter(Boolean).slice(0, 10);
   const doneCount = shownHabits.filter(isCompletedToday).length;
 
@@ -168,6 +178,7 @@ const HabitTrackerWidget = () => {
           shownHabits.map((habit) => {
             const completed = isCompletedToday(habit);
             const isCompleting = completingId === habit._id;
+            const streak = activeStreak(habit);
             return (
               <div
                 key={habit._id}
@@ -202,8 +213,8 @@ const HabitTrackerWidget = () => {
                 >
                   {habit.name}
                 </span>
-                {habit.streak > 0 && (
-                  <StreakBadge key={`streak-${habit.streak}`} streak={habit.streak} longestStreak={habit.longestStreak} />
+                {streak > 0 && (
+                  <StreakBadge key={`streak-${streak}`} streak={streak} longestStreak={habit.longestStreak} />
                 )}
               </div>
             );

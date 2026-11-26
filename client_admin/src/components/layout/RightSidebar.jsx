@@ -48,7 +48,7 @@ function RightSidebarControlsPopover({
         Layout
       </button>
       {open && (
-        <div className="mt-1 bg-black/80 border border-white/10 p-2 w-[280px] shadow-xl space-y-2">
+        <div className="pop-enter mt-1 bg-black/80 border border-white/10 p-2 w-[280px] shadow-xl space-y-2">
           <div className="border border-white/10 p-2">
             <div className="text-[10px] text-text-secondary mb-1">Column Layout States</div>
             <div className="grid grid-cols-4 gap-1 mb-1.5">
