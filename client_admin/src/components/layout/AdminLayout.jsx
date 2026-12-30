@@ -15,85 +15,83 @@ import {
   Dumbbell,
   Library,
   Users,
-  Settings,
   User,
   LogOut,
   Store,
   Image,
   PenSquare,
   ClipboardList,
-  Clapperboard,
   Boxes,
-  ChevronLeft,
   Settings2,
-  DollarSign,
   Music,
   FileSignature,
   Trophy,
   CalendarDays,
   FileText,
   Smartphone,
-  Terminal as TerminalIcon,
   Film,
+  ListTodo,
+  Database,
+  Armchair,
+  Dog,
+  Award,
+  Wallet,
+  PieChart,
+  Guitar,
+  CircleDot,
+  ScrollText,
+  Activity,
+  LayoutTemplate,
+  Palette,
+  BarChart3,
+  PanelLeft,
+  X,
+  Terminal as TerminalIcon,
 } from "lucide-react";
 
 import { STANDARD_THEME_STORAGE_KEY, STANDARD_ISSUE_DEFAULT } from "../../constants/standardTheme";
 
-const NavItem = ({ to, icon: Icon, children, isCollapsed }) => {
-  return (
-    <li>
-      <NavLink
-        to={to}
-        title={typeof children === "string" ? children : undefined}
-        className="app-nav-link group relative flex items-center rounded-lg px-[9px] py-[7px] text-text-secondary hover:text-text-main"
-      >
-        {({ isActive }) => (
-          <>
-            {/* One shared pill that springs to whichever item is active */}
-            {isActive && (
-              <motion.span
-                layoutId="sidebar-active-pill"
-                className="app-nav-pill"
-                transition={{ type: "spring", stiffness: 520, damping: 40, mass: 0.8 }}
-                aria-hidden="true"
-              />
-            )}
-            <span className="app-nav-icon relative flex-none w-[22px] flex items-center justify-center">
-              <Icon size={16} />
-            </span>
-            <span
-              className={`relative ml-1.5 overflow-hidden whitespace-nowrap text-xs transition-[max-width,opacity,transform] duration-300 ${
-                isCollapsed ? "max-w-0 -translate-x-1 opacity-0" : "max-w-[200px] translate-x-0 opacity-100"
-              }`}
-            >
-              {children}
-            </span>
-          </>
-        )}
-      </NavLink>
-    </li>
-  );
-};
+const SidebarLabel = ({ isCollapsed, children }) => (
+  <span
+    className={`relative overflow-hidden whitespace-nowrap transition-[max-width,opacity,margin] duration-300 ${
+      isCollapsed ? "ml-0 max-w-0 opacity-0" : "ml-2.5 max-w-[200px] opacity-100"
+    }`}
+  >
+    {children}
+  </span>
+);
 
-// Layout edit mode toggle button shown in the sidebar footer
-const LayoutToggleButton = ({ isSidebarCollapsed }) => {
-  return (
-    <Link
-      to="/dashboard/layout-editor"
-      className={`w-full flex items-center p-2 rounded-lg text-xs transition-all duration-300 text-text-secondary hover:bg-primary/30 hover:text-white ${isSidebarCollapsed ? "justify-center" : ""}`}
-      title="Open Dashboard Layout Editor"
-    >
-      <LayoutDashboard size={14} className={isSidebarCollapsed ? "" : "mr-2"} />
-      <span
-        className={`transition-all duration-300 overflow-hidden whitespace-nowrap ${
-          isSidebarCollapsed ? "w-0 opacity-0" : "w-auto opacity-100"
-        }`}
-      >
-        Edit Layout & Size
-      </span>
-    </Link>
-  );
-};
+const NavItem = ({ to, end, icon: Icon, children, isCollapsed }) => (
+  <li>
+    <NavLink to={to} end={end} title={isCollapsed ? children : undefined} className="sidebar-row">
+      {({ isActive }) => (
+        <>
+          {/* One shared pill that springs to whichever item is active */}
+          {isActive && (
+            <motion.span
+              layoutId="sidebar-active-pill"
+              className="sidebar-active-pill"
+              transition={{ type: "spring", stiffness: 520, damping: 40, mass: 0.8 }}
+              aria-hidden="true"
+            />
+          )}
+          <Icon size={16} strokeWidth={1.75} className="sidebar-icon" aria-hidden="true" />
+          <SidebarLabel isCollapsed={isCollapsed}>{children}</SidebarLabel>
+        </>
+      )}
+    </NavLink>
+  </li>
+);
+
+// The heading keeps its height in the collapsed rail (it becomes a hairline), so icons don't jump.
+const NavSection = ({ title, isCollapsed, children }) => (
+  <div>
+    <p className={`sidebar-section-title ${isCollapsed ? "is-collapsed" : ""}`}>
+      <span>{title}</span>
+    </p>
+    <ul>{children}</ul>
+  </div>
+);
 
 const AdminLayout = () => {
   const { user, logout } = useAuth();
@@ -112,8 +110,8 @@ const AdminLayout = () => {
 
   const toggleSidebar = () => setIsSidebarCollapsed((p) => !p);
 
-  // ~20% size increase and align numeric width with Tailwind classes below
-  const sidebarCollapsedWidth = 48; // w-12 (was ~40)
+  // Keep numeric widths aligned with the Tailwind classes on <aside> below
+  const sidebarCollapsedWidth = 56; // w-14
   const sidebarExpandedWidth = 224; // w-56
   const headerHeight = 48; // compact header height (was 56)
   const sidebarWidth = isSidebarCollapsed ? sidebarCollapsedWidth : sidebarExpandedWidth;
@@ -410,337 +408,217 @@ const AdminLayout = () => {
           style={{ background: uiSettings.pageBgTint }}
         />
         {/* Sidebar full height */}
-        {/* Sidebar full height */}
         <aside
-          onPointerMove={(e) => {
-            // Feeds the cursor-following light in index.css without re-rendering.
-            const rect = e.currentTarget.getBoundingClientRect();
-            e.currentTarget.style.setProperty("--spot-x", `${e.clientX - rect.left}px`);
-            e.currentTarget.style.setProperty("--spot-y", `${e.clientY - rect.top}px`);
-          }}
-          className={`experience-sidebar fixed top-0 left-0 z-50 flex flex-col bg-surface/95 backdrop-blur-md border-r border-gray-700/80 shadow-2xl transition-all duration-500 ease-in-out
-            ${isSidebarCollapsed ? "w-12 -translate-x-full lg:translate-x-0" : "w-64 lg:w-56 translate-x-0"}
+          className={`experience-sidebar fixed top-0 left-0 z-50 flex flex-col border-r transition-all duration-300 ease-out
+            ${isSidebarCollapsed ? "w-14 invisible -translate-x-full lg:visible lg:translate-x-0" : "w-64 lg:w-56 translate-x-0"}
           `}
           style={{ bottom: "var(--bottom-nav-height)" }}
         >
-          {/* Toggle (15px from bottom) - Desktop only */}
-          <button
-            onClick={toggleSidebar}
-            aria-label={isSidebarCollapsed ? "Expand navigation" : "Collapse navigation"}
-            aria-expanded={!isSidebarCollapsed}
-            className="hidden lg:block absolute right-0 translate-x-full bg-surface/80 backdrop-blur-md border border-gray-700/40 rounded-r-md p-1 hover:bg-gray-700/60 transition-all duration-300 shadow-md"
-            style={{ bottom: 15 }}
-          >
-            <ChevronLeft
-              size={18}
-              className={`text-white transition-transform duration-500 ${isSidebarCollapsed ? "rotate-180" : ""}`}
-            />
-          </button>
-
-          {/* Mobile Close Button */}
-          <button
-            onClick={() => setIsSidebarCollapsed(true)}
-            aria-label="Close navigation"
-            className="lg:hidden absolute top-4 right-4 text-white/70 hover:text-white"
-          >
-            <ChevronLeft size={24} />
-          </button>
-
-          {/* Brand */}
-          <div className="sidebar-brand px-2 py-5 flex-shrink-0 border-b border-white/[0.06] mb-4">
-            <div className="flex items-center gap-2">
-              <span className="sidebar-brand-mark flex-none">
-              <div className="w-[26px] h-[26px] rounded-md overflow-hidden bg-primary/40 flex items-center justify-center">
-                {logoImg ? (
-                  <img src={logoImg} alt="TAE" className="w-full h-full object-cover" />
-                ) : (
-                  <span className="text-primary font-bold text-[9px] leading-none">TAE</span>
-                )}
-              </div>
-              </span>
-              <span
-                className={`text-white font-bold text-[10px] tracking-wide transition-all duration-300 overflow-hidden whitespace-nowrap ${
-                  isSidebarCollapsed ? "max-w-0 opacity-0" : "max-w-[144px] opacity-100"
-                }`}
-              >
-                <span className="block text-xs tracking-tight">The Abel Experience</span>
-                <span className="block mt-1 text-[9px] font-medium tracking-widest uppercase text-text-secondary">Management console</span>
-              </span>
+          {/* Brand: same height as the header so their bottom borders line up */}
+          <div className="sidebar-brand" style={{ height: headerHeight }}>
+            <div className="w-6 h-6 flex-none rounded-md overflow-hidden bg-primary/15 flex items-center justify-center">
+              {logoImg ? (
+                <img src={logoImg} alt="" className="w-full h-full object-cover" />
+              ) : (
+                <span className="text-primary font-bold text-[9px] leading-none" aria-hidden="true">
+                  TAE
+                </span>
+              )}
             </div>
+            <SidebarLabel isCollapsed={isSidebarCollapsed}>The Abel Experience</SidebarLabel>
+            <button
+              onClick={() => setIsSidebarCollapsed(true)}
+              aria-label="Close navigation"
+              className="lg:hidden ml-auto p-2 text-text-secondary hover:text-text-main"
+            >
+              <X size={18} />
+            </button>
           </div>
 
           {/* Navigation */}
           <MotionConfig reducedMotion="user">
-          <nav aria-label="Main navigation" className="min-h-0 flex-grow space-y-5 overflow-y-auto px-1 pb-2">
+          <nav aria-label="Main navigation" className="sidebar-nav scrollbar-hide">
             {/* Overview */}
-            <div>
-              <p
-                className={`px-1 text-[10px] font-semibold text-text-tertiary uppercase mb-1 transition-all ${
-                  isSidebarCollapsed ? "opacity-0 h-0 mb-0" : "opacity-100 h-auto mb-1"
-                }`}
-              >
-                Overview
-              </p>
-              <ul className="space-y-0.1">
-                <NavItem to="/dashboard" icon={LayoutDashboard} isCollapsed={isSidebarCollapsed}>
-                  System Dashboard
-                </NavItem>
-                <NavItem to="/profile" icon={User} isCollapsed={isSidebarCollapsed}>
-                  Account Profile
-                </NavItem>
-                <NavItem to="/profiles" icon={Users} isCollapsed={isSidebarCollapsed}>
-                  Profiles
-                </NavItem>
-                <NavItem to="/shop" icon={Store} isCollapsed={isSidebarCollapsed}>
-                  Storefront
-                </NavItem>
-              </ul>
-            </div>
+            <NavSection title="Overview" isCollapsed={isSidebarCollapsed}>
+              <NavItem to="/dashboard" icon={LayoutDashboard} isCollapsed={isSidebarCollapsed}>
+                System Dashboard
+              </NavItem>
+              <NavItem to="/profile" icon={User} isCollapsed={isSidebarCollapsed}>
+                Account Profile
+              </NavItem>
+              <NavItem to="/profiles" icon={Users} isCollapsed={isSidebarCollapsed}>
+                Profiles
+              </NavItem>
+              <NavItem to="/shop" icon={Store} isCollapsed={isSidebarCollapsed}>
+                Storefront
+              </NavItem>
+            </NavSection>
 
             {/* Productivity */}
-            <div>
-              <p
-                className={`px-1 text-[10px] font-semibold text-text-tertiary uppercase mb-1 transition-all ${
-                  isSidebarCollapsed ? "opacity-0 h-0 mb-0" : "opacity-100 h-auto mb-1"
-                }`}
-              >
-                Productivity
-              </p>
-              <ul className="space-y-0.1">
-                <NavItem to="/tasks" icon={Clapperboard} isCollapsed={isSidebarCollapsed}>
-                  Task Administrator
-                </NavItem>
-                <NavItem to="/habits" icon={CheckSquare} isCollapsed={isSidebarCollapsed}>
-                  Habit Tracker
-                </NavItem>
-                <NavItem to="/books" icon={BookOpen} isCollapsed={isSidebarCollapsed}>
-                  Reading Log
-                </NavItem>
-                <NavItem to="/workouts" icon={Dumbbell} isCollapsed={isSidebarCollapsed}>
-                  Training Sessions
-                </NavItem>
-              </ul>
-            </div>
+            <NavSection title="Productivity" isCollapsed={isSidebarCollapsed}>
+              <NavItem to="/tasks" icon={ListTodo} isCollapsed={isSidebarCollapsed}>
+                Task Administrator
+              </NavItem>
+              <NavItem to="/habits" icon={CheckSquare} isCollapsed={isSidebarCollapsed}>
+                Habit Tracker
+              </NavItem>
+              <NavItem to="/books" icon={BookOpen} isCollapsed={isSidebarCollapsed}>
+                Reading Log
+              </NavItem>
+              <NavItem to="/workouts" icon={Dumbbell} isCollapsed={isSidebarCollapsed}>
+                Training Sessions
+              </NavItem>
+            </NavSection>
 
             {/* Collections */}
-            <div>
-              <p
-                className={`px-1 text-[11px] font-semibold text-text-tertiary uppercase mb-1 transition-all ${
-                  isSidebarCollapsed ? "opacity-0 h-0 mb-0" : "opacity-100 h-auto mb-1"
-                }`}
-              >
-                Digital Asset Admin
-              </p>
-              <ul className="space-y-0.1">
-                <NavItem to="/collections" icon={Boxes} isCollapsed={isSidebarCollapsed}>
-                  Collection Index
-                </NavItem>
-                <NavItem to="/pokedex" icon={Image} isCollapsed={isSidebarCollapsed}>
-                  Pokémon Index
-                </NavItem>
-                <NavItem to="/admin/pokemon-editor" icon={PenSquare} isCollapsed={isSidebarCollapsed}>
-                  Pokémon Data Manager
-                </NavItem>
-                <NavItem to="/admin/habbo-rares" icon={Boxes} isCollapsed={isSidebarCollapsed}>
-                  Habbo Rares Manager
-                </NavItem>
-                <NavItem to="/admin/snoopys" icon={Boxes} isCollapsed={isSidebarCollapsed}>
-                  Snoopy Manager
-                </NavItem>
-                <NavItem to="/admin/badge-collections" icon={Trophy} isCollapsed={isSidebarCollapsed}>
-                  Badge Manager
-                </NavItem>
-              </ul>
-            </div>
+            <NavSection title="Digital Asset Admin" isCollapsed={isSidebarCollapsed}>
+              <NavItem to="/collections" icon={Boxes} isCollapsed={isSidebarCollapsed}>
+                Collection Index
+              </NavItem>
+              <NavItem to="/pokedex" icon={Image} isCollapsed={isSidebarCollapsed}>
+                Pokémon Index
+              </NavItem>
+              <NavItem to="/admin/pokemon-editor" icon={Database} isCollapsed={isSidebarCollapsed}>
+                Pokémon Data Manager
+              </NavItem>
+              <NavItem to="/admin/habbo-rares" icon={Armchair} isCollapsed={isSidebarCollapsed}>
+                Habbo Rares Manager
+              </NavItem>
+              <NavItem to="/admin/snoopys" icon={Dog} isCollapsed={isSidebarCollapsed}>
+                Snoopy Manager
+              </NavItem>
+              <NavItem to="/admin/badge-collections" icon={Award} isCollapsed={isSidebarCollapsed}>
+                Badge Manager
+              </NavItem>
+            </NavSection>
 
             {/* Finance */}
-            <div>
-              <p
-                className={`px-1 text-[11px] font-semibold text-text-tertiary uppercase mb-1 transition-all ${
-                  isSidebarCollapsed ? "opacity-0 h-0 mb-0" : "opacity-100 h-auto mb-1"
-                }`}
-              >
-                Finance
-              </p>
-              <ul className="space-y-0.1">
-                <NavItem to="/finance" icon={DollarSign} isCollapsed={isSidebarCollapsed}>
-                  Console
-                </NavItem>
-                <NavItem to="/finance/rich" icon={DollarSign} isCollapsed={isSidebarCollapsed}>
-                  Dashboard
-                </NavItem>
-              </ul>
-            </div>
+            <NavSection title="Finance" isCollapsed={isSidebarCollapsed}>
+              <NavItem to="/finance" end icon={Wallet} isCollapsed={isSidebarCollapsed}>
+                Console
+              </NavItem>
+              <NavItem to="/finance/rich" icon={PieChart} isCollapsed={isSidebarCollapsed}>
+                Dashboard
+              </NavItem>
+            </NavSection>
 
             {/* Media */}
-            <div>
-              <p
-                className={`px-1 text-[10px] font-semibold text-text-tertiary uppercase mb-1 transition-all ${
-                  isSidebarCollapsed ? "opacity-0 h-0 mb-0" : "opacity-100 h-auto mb-1"
-                }`}
-              >
-                Media
-              </p>
-              <ul className="space-y-0.1">
-                <NavItem to="/media" icon={Film} isCollapsed={isSidebarCollapsed}>
-                  Movies &amp; Games
+            <NavSection title="Media" isCollapsed={isSidebarCollapsed}>
+              <NavItem to="/media" icon={Film} isCollapsed={isSidebarCollapsed}>
+                {"Movies & Games"}
+              </NavItem>
+              <NavItem to="/spotify-stats" icon={Music} isCollapsed={isSidebarCollapsed}>
+                Spotify Analytics
+              </NavItem>
+              {user?.role === "admin" && (
+                <NavItem to="/admin/strokes" icon={Guitar} isCollapsed={isSidebarCollapsed}>
+                  Strokes Lyrics
                 </NavItem>
-                <NavItem to="/spotify-stats" icon={Music} isCollapsed={isSidebarCollapsed}>
-                  Spotify Analytics
-                </NavItem>
-                {user?.role === "admin" && (
-                  <NavItem to="/admin/strokes" icon={Music} isCollapsed={isSidebarCollapsed}>
-                    Strokes Lyrics
-                  </NavItem>
-                )}
-              </ul>
-            </div>
+              )}
+            </NavSection>
 
             {/* Sports */}
-            <div>
-              <p
-                className={`px-1 text-[10px] font-semibold text-text-tertiary uppercase mb-1 transition-all ${
-                  isSidebarCollapsed ? "opacity-0 h-0 mb-0" : "opacity-100 h-auto mb-1"
-                }`}
-              >
-                Sports
-              </p>
-              <ul className="space-y-0.1">
-                <NavItem to="/football-tracker" icon={Trophy} isCollapsed={isSidebarCollapsed}>
-                  Football Tracker
-                </NavItem>
-                <NavItem to="/baseball-tracker" icon={Trophy} isCollapsed={isSidebarCollapsed}>
-                  Baseball Tracker
-                </NavItem>
-              </ul>
-            </div>
+            <NavSection title="Sports" isCollapsed={isSidebarCollapsed}>
+              <NavItem to="/football-tracker" icon={Trophy} isCollapsed={isSidebarCollapsed}>
+                Football Tracker
+              </NavItem>
+              <NavItem to="/baseball-tracker" icon={CircleDot} isCollapsed={isSidebarCollapsed}>
+                Baseball Tracker
+              </NavItem>
+            </NavSection>
 
             {/* Admin */}
             {user?.role === "admin" && (
-              <div className="space-y-0.1">
+              <>
                 {/* Admin: Content */}
-                <div>
-                  <p
-                    className={`px-1 text-[10px] font-semibold text-text-tertiary uppercase mb-1 transition-all ${
-                      isSidebarCollapsed ? "opacity-0 h-0 mb-0" : "opacity-100 h-auto mb-1"
-                    }`}
+                <NavSection title="Volume Administration" isCollapsed={isSidebarCollapsed}>
+                  <NavItem to="/admin/volume-studio" icon={PenSquare} isCollapsed={isSidebarCollapsed}>
+                    Volume Studio
+                  </NavItem>
+                  <NavItem
+                    to={isMobile ? "/admin/volumes-mobile" : "/admin/volumes"}
+                    icon={Library}
+                    isCollapsed={isSidebarCollapsed}
                   >
-                    Volume Administration
-                  </p>
-                  <ul className="space-y-1">
-                    <NavItem to="/admin/volume-studio" icon={PenSquare} isCollapsed={isSidebarCollapsed}>
-                      Volume Studio
-                    </NavItem>
-                    <NavItem
-                      to={isMobile ? "/admin/volumes-mobile" : "/admin/volumes"}
-                      icon={Library}
-                      isCollapsed={isSidebarCollapsed}
-                    >
-                      JSON Parser
-                    </NavItem>
-                    <NavItem to="/admin/volumes-mobile" icon={Smartphone} isCollapsed={isSidebarCollapsed}>
-                      JSON Parser (Mobile)
-                    </NavItem>
-                    <NavItem to="/admin/volume-workbench" icon={FileSignature} isCollapsed={isSidebarCollapsed}>
-                      Workbench
-                    </NavItem>
-                    <NavItem to="/admin/blessings" icon={ClipboardList} isCollapsed={isSidebarCollapsed}>
-                      Blessings Library
-                    </NavItem>
-                    <NavItem to="/admin/blessings/usage" icon={ClipboardList} isCollapsed={isSidebarCollapsed}>
-                      Blessings Usage
-                    </NavItem>
-                    <NavItem to="/daily-drafts" icon={FileText} isCollapsed={isSidebarCollapsed}>
-                      Daily Drafts
-                    </NavItem>
-                  </ul>
-                </div>
+                    JSON Parser
+                  </NavItem>
+                  <NavItem to="/admin/volumes-mobile" icon={Smartphone} isCollapsed={isSidebarCollapsed}>
+                    JSON Parser (Mobile)
+                  </NavItem>
+                  <NavItem to="/admin/volume-workbench" icon={FileSignature} isCollapsed={isSidebarCollapsed}>
+                    Workbench
+                  </NavItem>
+                  <NavItem to="/admin/blessings" end icon={ScrollText} isCollapsed={isSidebarCollapsed}>
+                    Blessings Library
+                  </NavItem>
+                  <NavItem to="/admin/blessings/usage" icon={BarChart3} isCollapsed={isSidebarCollapsed}>
+                    Blessings Usage
+                  </NavItem>
+                  <NavItem to="/daily-drafts" icon={FileText} isCollapsed={isSidebarCollapsed}>
+                    Daily Drafts
+                  </NavItem>
+                </NavSection>
                 {/* Admin: Fitness */}
-                <div>
-                  <p
-                    className={`px-1 text-[10px] font-semibold text-text-tertiary uppercase mb-1 transition-all ${
-                      isSidebarCollapsed ? "opacity-0 h-0 mb-0" : "opacity-100 h-auto mb-1"
-                    }`}
-                  >
-                    Activity Tracking
-                  </p>
-                  <ul className="space-y-0.1">
-                    <NavItem to="/admin/exercises" icon={Settings} isCollapsed={isSidebarCollapsed}>
-                      Exercise Schema
-                    </NavItem>
-                    <NavItem to="/admin/templates" icon={Settings} isCollapsed={isSidebarCollapsed}>
-                      Workout Templates
-                    </NavItem>
-                  </ul>
-                </div>
+                <NavSection title="Activity Tracking" isCollapsed={isSidebarCollapsed}>
+                  <NavItem to="/admin/exercises" icon={Activity} isCollapsed={isSidebarCollapsed}>
+                    Exercise Schema
+                  </NavItem>
+                  <NavItem to="/admin/templates" icon={ClipboardList} isCollapsed={isSidebarCollapsed}>
+                    Workout Templates
+                  </NavItem>
+                </NavSection>
 
                 {/* Admin: System */}
-                <div>
-                  <p
-                    className={`px-1 text-[10px] font-semibold text-text-tertiary uppercase mb-1 transition-all ${
-                      isSidebarCollapsed ? "opacity-0 h-0 mb-0" : "opacity-100 h-auto mb-1"
-                    }`}
-                  >
-                    System
-                  </p>
-                  <ul className="space-y-1">
-                    <NavItem to="/admin/users" icon={Users} isCollapsed={isSidebarCollapsed}>
-                      User Directory Admin
-                    </NavItem>
-                  </ul>
-                  <ul className="space-y-1">
-                    <NavItem to="/admin/calendar" icon={CalendarDays} isCollapsed={isSidebarCollapsed}>
-                      Calendar Admin
-                    </NavItem>
-                  </ul>
-                  <ul className="space-y-1">
-                    <NavItem to="/settings" icon={Settings2} isCollapsed={isSidebarCollapsed}>
-                      System Settings
-                    </NavItem>
-                    <NavItem to="/terminal" icon={TerminalIcon} isCollapsed={isSidebarCollapsed}>
-                      Public Terminal
-                    </NavItem>
-                  </ul>
-                </div>
-              </div>
+                <NavSection title="System" isCollapsed={isSidebarCollapsed}>
+                  <NavItem to="/admin/users" icon={Users} isCollapsed={isSidebarCollapsed}>
+                    User Directory Admin
+                  </NavItem>
+                  <NavItem to="/admin/calendar" icon={CalendarDays} isCollapsed={isSidebarCollapsed}>
+                    Calendar Admin
+                  </NavItem>
+                  <NavItem to="/settings" icon={Settings2} isCollapsed={isSidebarCollapsed}>
+                    System Settings
+                  </NavItem>
+                  <NavItem to="/terminal" icon={TerminalIcon} isCollapsed={isSidebarCollapsed}>
+                    Public Terminal
+                  </NavItem>
+                </NavSection>
+              </>
             )}
           </nav>
           </MotionConfig>
 
-          {/* Footer buttons */}
-          <div className="sidebar-footer mt-auto flex-shrink-0 border-t border-gray-700/50 pt-2 px-1 pb-3 space-y-2">
-            <LayoutToggleButton isSidebarCollapsed={isSidebarCollapsed} />
+          {/* Footer actions */}
+          <div className="sidebar-footer">
+            <Link
+              to="/dashboard/layout-editor"
+              className="sidebar-row"
+              title={isSidebarCollapsed ? "Edit layout" : undefined}
+            >
+              <LayoutTemplate size={16} strokeWidth={1.75} className="sidebar-icon" aria-hidden="true" />
+              <SidebarLabel isCollapsed={isSidebarCollapsed}>Edit layout</SidebarLabel>
+            </Link>
             <button
               onClick={() => setShowCustomizer(true)}
-              className={`w-full flex items-center p-2 rounded-lg text-xs text-text-secondary hover:bg-primary/30 hover:text-white transition-all duration-300 ${
-                isSidebarCollapsed ? "justify-center" : ""
-              }`}
-              title="Customize UI (glass, colors, Archetype)"
+              className="sidebar-row"
+              title={isSidebarCollapsed ? "Customize UI" : undefined}
             >
-              <Settings2 size={14} className={isSidebarCollapsed ? "" : "mr-2"} />
-              <span
-                className={`transition-all duration-300 overflow-hidden whitespace-nowrap ${
-                  isSidebarCollapsed ? "w-0 opacity-0" : "w-auto opacity-100"
-                }`}
-              >
-                Customize UI
-              </span>
+              <Palette size={16} strokeWidth={1.75} className="sidebar-icon" aria-hidden="true" />
+              <SidebarLabel isCollapsed={isSidebarCollapsed}>Customize UI</SidebarLabel>
             </button>
-            {/* Logout */}
+            <button onClick={logout} className="sidebar-row" title={isSidebarCollapsed ? "Log out" : undefined}>
+              <LogOut size={16} strokeWidth={1.75} className="sidebar-icon" aria-hidden="true" />
+              <SidebarLabel isCollapsed={isSidebarCollapsed}>Log out</SidebarLabel>
+            </button>
             <button
-              onClick={logout}
-              className={`w-full flex items-center p-2 rounded-lg text-xs text-text-secondary hover:bg-red-800/50 hover:text-white transition-all duration-300 ${
-                isSidebarCollapsed ? "justify-center" : ""
-              }`}
+              onClick={toggleSidebar}
+              aria-label={isSidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+              aria-expanded={!isSidebarCollapsed}
+              className="sidebar-row sidebar-toggle"
+              title={isSidebarCollapsed ? "Expand sidebar" : undefined}
             >
-              <LogOut size={14} className={isSidebarCollapsed ? "" : "mr-2"} />
-              <span
-                className={`transition-all duration-300 overflow-hidden whitespace-nowrap ${
-                  isSidebarCollapsed ? "w-0 opacity-0" : "w-auto opacity-100"
-                }`}
-              >
-                Logout
-              </span>
+              <PanelLeft size={16} strokeWidth={1.75} className="sidebar-icon" aria-hidden="true" />
+              <SidebarLabel isCollapsed={isSidebarCollapsed}>Collapse sidebar</SidebarLabel>
             </button>
           </div>
         </aside>
@@ -760,7 +638,7 @@ const AdminLayout = () => {
 
         {/* Header offset by left sidebar */}
         <div
-          className="fixed top-0 right-0 z-40 transition-[left,width] duration-500"
+          className="fixed top-0 right-0 z-40 transition-[left,width] duration-300 ease-out"
           style={{ left: effectiveSidebarWidth, right: 0, height: headerHeight }}
         >
           <Header />

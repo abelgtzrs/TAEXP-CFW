@@ -453,104 +453,90 @@
 
 /* Admin shell and dashboard */
 .experience-shell { color-scheme: dark; }
+/* Sidebar. Row geometry (8px gutter + 12px inset + 16px icon) centres icons in the 56px rail,
+   so nothing moves sideways when it collapses. */
 .experience-sidebar {
   border-color: rgba(255, 255, 255, 0.07);
-  box-shadow: none;
+  background: color-mix(in srgb, var(--color-surface) 50%, var(--color-background));
 }
-.experience-sidebar nav p {
-  padding-left: 10px;
-  letter-spacing: 0.12em;
+.sidebar-brand {
+  display: flex;
+  align-items: center;
+  flex: none;
+  padding: 0 8px 0 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  color: var(--color-text-main);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.sidebar-nav {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 8px 8px 24px;
+  /* The scrollbar is hidden, so fade the bottom edge to show there is more */
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent);
+}
+.sidebar-section-title {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  height: 36px;
+  padding: 0 12px 6px;
+  overflow: hidden;
+  white-space: nowrap;
   color: var(--color-text-secondary);
-  font-size: 9px;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 16px;
 }
-.app-nav-link {
-  min-height: 36px;
-  margin: 2px 0;
-  border: 1px solid transparent;
-  transition: color 160ms, background-color 160ms, border-color 160ms;
-}
-.app-nav-link:hover:not([aria-current="page"]) { background: rgba(255, 255, 255, 0.04); }
-.app-nav-link[aria-current="page"] { color: var(--color-text-main); }
-.app-nav-link[aria-current="page"] svg {
-  color: var(--color-primary);
-  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--color-primary) 70%, transparent));
-}
-/* Sidebar: the active pill (moved between items by framer-motion layoutId) */
-.app-nav-pill {
-  position: absolute;
-  inset: -1px;
-  border-radius: inherit;
-  background: linear-gradient(90deg,
-    color-mix(in srgb, var(--color-primary) 18%, transparent),
-    color-mix(in srgb, var(--color-primary) 4%, transparent));
-  border: 1px solid color-mix(in srgb, var(--color-primary) 24%, transparent);
-  box-shadow:
-    0 0 20px -8px color-mix(in srgb, var(--color-primary) 70%, transparent),
-    inset 0 1px 0 rgba(255, 255, 255, 0.05);
-}
-.app-nav-pill::before {
+.sidebar-section-title > span { opacity: 0.8; transition: opacity 200ms; }
+.sidebar-section-title::after {
   content: "";
   position: absolute;
-  left: -1px;
-  top: 24%;
-  bottom: 24%;
-  width: 2px;
-  border-radius: 2px;
-  background: var(--color-primary);
-  box-shadow: 0 0 10px var(--color-primary);
-}
-.app-nav-icon { transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1); }
-.app-nav-link:hover .app-nav-icon { transform: translateX(2px); }
-.app-nav-link:active .app-nav-icon { transform: scale(0.88); }
-
-/* Sidebar: soft light that follows the cursor (position set from AdminLayout's onPointerMove) */
-@property --spot { syntax: "<number>"; inherits: false; initial-value: 0; }
-.experience-sidebar {
-  background-image: radial-gradient(
-    260px circle at var(--spot-x, 50%) var(--spot-y, 30%),
-    color-mix(in srgb, var(--color-primary) calc(var(--spot) * 10%), transparent),
-    transparent 70%
-  );
-}
-.experience-sidebar:hover { --spot: 1; }
-
-/* Sidebar: brand mark ring spins on hover */
-@property --brand-angle { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
-@keyframes sidebar-brand-spin { to { --brand-angle: 360deg; } }
-.sidebar-brand-mark { position: relative; isolation: isolate; display: inline-flex; border-radius: 8px; }
-.sidebar-brand-mark::before {
-  content: "";
-  position: absolute;
-  inset: -2px;
-  z-index: -1;
-  border-radius: 8px;
-  background: conic-gradient(from var(--brand-angle), transparent 0deg, var(--color-primary) 90deg, transparent 180deg);
+  left: 12px;
+  right: 12px;
+  top: 50%;
+  height: 1px;
+  background: rgba(255, 255, 255, 0.1);
   opacity: 0;
-  transition: opacity 300ms;
+  transition: opacity 200ms;
 }
-.sidebar-brand:hover .sidebar-brand-mark::before { opacity: 1; animation: sidebar-brand-spin 2.4s linear infinite; }
-
-/* Sidebar: one-time staggered entrance of the nav sections on load */
-@keyframes sidebar-section-in {
-  from { opacity: 0; transform: translateX(-10px); filter: blur(3px); }
+.sidebar-section-title.is-collapsed > span { opacity: 0; }
+.sidebar-section-title.is-collapsed::after { opacity: 1; }
+.sidebar-nav > div:first-child .sidebar-section-title { height: 28px; }
+.sidebar-nav > div:first-child .sidebar-section-title::after { display: none; }
+.sidebar-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 32px;
+  margin-bottom: 1px;
+  padding: 0 12px;
+  border-radius: 6px;
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  text-align: left;
+  transition: color 140ms, background-color 140ms;
 }
-.experience-sidebar nav > div { animation: sidebar-section-in 520ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
-.experience-sidebar nav > div:nth-child(2) { animation-delay: 50ms; }
-.experience-sidebar nav > div:nth-child(3) { animation-delay: 100ms; }
-.experience-sidebar nav > div:nth-child(4) { animation-delay: 150ms; }
-.experience-sidebar nav > div:nth-child(5) { animation-delay: 200ms; }
-.experience-sidebar nav > div:nth-child(6) { animation-delay: 250ms; }
-.experience-sidebar nav > div:nth-child(n + 7) { animation-delay: 300ms; }
-
-.sidebar-footer button svg, .sidebar-footer a svg { transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1); }
-.sidebar-footer button:hover svg, .sidebar-footer a:hover svg { transform: translateX(2px); }
-
-@media (prefers-reduced-motion: reduce) {
-  .experience-sidebar nav > div,
-  .sidebar-brand:hover .sidebar-brand-mark::before { animation: none; }
-  .app-nav-icon, .sidebar-footer svg { transition: none; }
-  .app-nav-link:hover .app-nav-icon, .sidebar-footer :hover > svg { transform: none; }
+.sidebar-row:hover { color: var(--color-text-main); background: rgba(255, 255, 255, 0.04); }
+.experience-shell .sidebar-row:focus-visible { outline-offset: -2px; }
+.sidebar-row[aria-current="page"] { color: var(--color-text-main); font-weight: 500; }
+.sidebar-row[aria-current="page"] .sidebar-icon { color: var(--color-primary); }
+.sidebar-icon { position: relative; flex: none; }
+/* Moved between items by framer-motion layoutId */
+.sidebar-active-pill {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: rgba(255, 255, 255, 0.08);
 }
+.sidebar-footer { flex: none; padding: 8px; border-top: 1px solid rgba(255, 255, 255, 0.07); }
+.sidebar-toggle { display: none; }
+@media (min-width: 1024px) { .sidebar-toggle { display: flex; } }
+@media (pointer: coarse) { .sidebar-row { height: 40px; } }
 .experience-shell :is(a, button, input, select, textarea):focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: 3px;

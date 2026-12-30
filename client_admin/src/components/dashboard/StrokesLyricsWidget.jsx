@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import api from "../../services/api";
 import Widget from "../ui/Widget";
 import { RefreshCw, Music } from "lucide-react";
+import { formatLyric } from "../../utils/strokesLyrics";
 
 const StrokesLyricsWidget = () => {
   const [song, setSong] = useState(null);
@@ -44,15 +45,6 @@ const StrokesLyricsWidget = () => {
     // Clear the interval when the component unmounts to prevent memory leaks
     return () => clearInterval(intervalId);
   }, []);
-
-  // Normalize any newline indicators to actual line breaks
-  const formatLyric = (s) => {
-    if (!s) return "";
-    return s
-      .replace(/\r\n/g, "\n") // windows newlines -> unix
-      .replace(/\\n/g, "\n") // escaped backslash-n -> newline
-      .replace(/\/n/g, "\n"); // literal /n -> newline
-  };
 
   return (
     <Widget title="The Strokes - Lyrical Transmission" className="flex flex-col">

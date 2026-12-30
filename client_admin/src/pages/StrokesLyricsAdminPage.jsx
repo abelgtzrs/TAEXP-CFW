@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { Music, Plus, Pencil, Trash2, X, Save, RefreshCw, Disc3, ArrowUp, ArrowDown } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Plus, Pencil, Trash2, X, RefreshCw, Disc3, ArrowUp, ArrowDown, Search, ChevronRight } from "lucide-react";
 import {
   createStrokesAlbum,
   createStrokesSong,
@@ -10,6 +10,7 @@ import {
   updateStrokesAlbum,
   updateStrokesSong,
 } from "../services/strokesAdminService";
+import { formatLyric, getLyricStats, groupSongsByAlbum } from "../utils/strokesLyrics";
 
 const emptySongForm = {
   title: "",
@@ -29,18 +30,90 @@ const formatAlbumLabel = (album) => {
   return `${album.name || "Untitled"}${year}`;
 };
 
-const normalizeQuery = (value) =>
-  String(value || "")
-    .toLowerCase()
-    .trim();
+const plural = (count, word) => `${count.toLocaleString()} ${word}${count === 1 ? "" : "s"}`;
 
-const toEscapedNewlines = (value) =>
-  String(value || "")
-    .replace(/\r\n/g, "\n")
-    .replace(/\n/g, "\\n");
+const LyricStats = ({ stats }) => (
+  <p className="dashboard-meta tabular-nums">
+    <span>{plural(stats.lines.length, "line")}</span>
+    <span>{plural(stats.totalChars, "character")}</span>
+    <span>{stats.avgChars} average per line</span>
+  </p>
+);
 
-const controlClass =
-  "w-full rounded-lg border border-gray-700 bg-[#0b0f14] px-3 py-2 text-sm text-white placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-primary/60";
+const LyricBlock = ({ lyric }) => {
+  const stats = getLyricStats(lyric);
+  return (
+    <li className="py-3">
+      {stats.lines.map((line, idx) => (
+        <div key={idx} className="flex items-baseline justify-between gap-4 text-sm leading-6">
+          <span className="min-w-0 break-words text-text-main">{line.text}</span>
+          <span className="shrink-0 text-xs tabular-nums text-text-secondary" title={plural(line.chars, "character")}>
+            {line.chars}
+            <span className="sr-only"> characters</span>
+          </span>
+        </div>
+      ))}
+      <div className="mt-1.5">
+        <LyricStats stats={stats} />
+      </div>
+    </li>
+  );
+};
+
+const RowActions = ({ name, onEdit, onDelete, deleteBlocked }) => (
+  <div className="flex shrink-0 gap-1.5">
+    <button type="button" onClick={onEdit} className="dash-btn dash-btn-icon" title="Edit" aria-label={`Edit ${name}`}>
+      <Pencil size={13} />
+    </button>
+    <button
+      type="button"
+      onClick={onDelete}
+      disabled={Boolean(deleteBlocked)}
+      className="dash-btn dash-btn-icon dash-btn-danger"
+      title={deleteBlocked || "Delete"}
+      aria-label={`Delete ${name}`}
+    >
+      <Trash2 size={13} />
+    </button>
+  </div>
+);
+
+const SongRow = ({ song, search, onEdit, onDelete }) => {
+  const lyrics = song.lyrics || [];
+  const q = search.toLowerCase().trim();
+  // Open the song when the search hit is inside its lyrics, otherwise the match would be hidden.
+  const lyricHit = Boolean(q) && lyrics.some((lyric) => formatLyric(lyric).toLowerCase().includes(q));
+
+  return (
+    <li className="relative">
+      <details open={lyricHit} className="group">
+        <summary className="flex min-h-[48px] cursor-pointer list-none items-center gap-3 rounded-md py-2 pl-2 pr-20 hover:bg-white/[0.03] [&::-webkit-details-marker]:hidden">
+          <ChevronRight
+            size={15}
+            className="shrink-0 text-text-secondary transition-transform group-open:rotate-90"
+            aria-hidden="true"
+          />
+          <h3 className="min-w-0 break-words text-sm font-medium text-text-main">{song.title}</h3>
+          <span className="ml-auto shrink-0 text-xs tabular-nums text-text-secondary">
+            {plural(lyrics.length, "lyric")}
+          </span>
+        </summary>
+        {lyrics.length ? (
+          <ul className="dash-rows max-w-2xl pb-3 pl-[35px] pr-2">
+            {lyrics.map((lyric, idx) => (
+              <LyricBlock key={idx} lyric={lyric} />
+            ))}
+          </ul>
+        ) : (
+          <p className="pb-4 pl-[35px] text-sm text-text-secondary">No lyrics saved for this song.</p>
+        )}
+      </details>
+      <div className="absolute right-0 top-[10px]">
+        <RowActions name={song.title} onEdit={onEdit} onDelete={onDelete} />
+      </div>
+    </li>
+  );
+};
 
 export default function StrokesLyricsAdminPage() {
   const [albums, setAlbums] = useState([]);
@@ -53,8 +126,9 @@ export default function StrokesLyricsAdminPage() {
   const [savingSong, setSavingSong] = useState(false);
   const [savingAlbum, setSavingAlbum] = useState(false);
   const [error, setError] = useState("");
-  const [songSearch, setSongSearch] = useState("");
-  const [albumSearch, setAlbumSearch] = useState("");
+  const [search, setSearch] = useState("");
+  const [openForm, setOpenForm] = useState(null); // null | "song" | "album"
+  const formRef = useRef(null);
 
   const albumOptions = useMemo(
     () =>
@@ -65,24 +139,16 @@ export default function StrokesLyricsAdminPage() {
     [albums],
   );
 
-  const filteredSongs = useMemo(() => {
-    const q = normalizeQuery(songSearch);
-    if (!q) return songs;
+  const groups = useMemo(() => groupSongsByAlbum(albumOptions, songs, search), [albumOptions, songs, search]);
 
-    return songs.filter((song) => {
-      const fields = [song?.title, song?.album?.name, ...(song?.lyrics || [])].map((field) => normalizeQuery(field));
-      return fields.some((field) => field.includes(q));
-    });
-  }, [songs, songSearch]);
-
-  const filteredAlbums = useMemo(() => {
-    const q = normalizeQuery(albumSearch);
-    if (!q) return albumOptions;
-    return albumOptions.filter((album) => {
-      const fields = [album?.name, album?.year, album?.coverImageUrl].map((field) => normalizeQuery(field));
-      return fields.some((field) => field.includes(q));
-    });
-  }, [albumOptions, albumSearch]);
+  const totals = useMemo(() => {
+    const stats = songs.flatMap((song) => song.lyrics || []).map(getLyricStats);
+    return {
+      lyrics: stats.length,
+      lines: stats.reduce((sum, item) => sum + item.lines.length, 0),
+      chars: stats.reduce((sum, item) => sum + item.totalChars, 0),
+    };
+  }, [songs]);
 
   const loadData = async () => {
     setLoading(true);
@@ -91,13 +157,6 @@ export default function StrokesLyricsAdminPage() {
       const [albumList, songList] = await Promise.all([listStrokesAlbums(), listStrokesSongs()]);
       setAlbums(Array.isArray(albumList) ? albumList : []);
       setSongs(Array.isArray(songList) ? songList : []);
-
-      if (!editingSongId && albumList?.length) {
-        setSongForm((prev) => ({
-          ...prev,
-          album: prev.album || albumList[0]._id,
-        }));
-      }
     } catch (err) {
       setError(err?.response?.data?.message || err?.message || "Failed to load Strokes lyrics data.");
     } finally {
@@ -109,17 +168,32 @@ export default function StrokesLyricsAdminPage() {
     loadData();
   }, []);
 
-  const resetSongForm = () => {
+  // The form sits above the list, so bring it into view when it opens from a row further down.
+  useEffect(() => {
+    if (openForm) formRef.current?.scrollIntoView({ block: "start", behavior: "smooth" });
+  }, [openForm, editingSongId, editingAlbumId]);
+
+  const closeForm = () => {
+    setOpenForm(null);
     setEditingSongId(null);
-    setSongForm({
-      ...emptySongForm,
-      album: albumOptions[0]?._id || "",
-    });
+    setEditingAlbumId(null);
   };
 
-  const resetAlbumForm = () => {
+  const startNewSong = (albumId) => {
+    setEditingSongId(null);
+    setError("");
+    setSongForm({
+      ...emptySongForm,
+      album: albumId || albumOptions[0]?._id || "",
+    });
+    setOpenForm("song");
+  };
+
+  const startNewAlbum = () => {
     setEditingAlbumId(null);
+    setError("");
     setAlbumForm(emptyAlbumForm);
+    setOpenForm("album");
   };
 
   const updateLyricLine = (idx, value) => {
@@ -174,7 +248,7 @@ export default function StrokesLyricsAdminPage() {
         await createStrokesSong(payload);
       }
 
-      resetSongForm();
+      closeForm();
       await loadData();
     } catch (err) {
       setError(err?.response?.data?.message || err?.message || "Failed to save song lyrics.");
@@ -204,7 +278,7 @@ export default function StrokesLyricsAdminPage() {
         await createStrokesAlbum(payload);
       }
 
-      resetAlbumForm();
+      closeForm();
       await loadData();
     } catch (err) {
       setError(err?.response?.data?.message || err?.message || "Failed to save album.");
@@ -221,7 +295,7 @@ export default function StrokesLyricsAdminPage() {
       album: song?.album?._id || "",
       lyrics: (song?.lyrics || []).length ? [...song.lyrics] : [""],
     });
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    setOpenForm("song");
   };
 
   const startAlbumEdit = (album) => {
@@ -232,6 +306,7 @@ export default function StrokesLyricsAdminPage() {
       year: String(album?.year || ""),
       coverImageUrl: album?.coverImageUrl || "",
     });
+    setOpenForm("album");
   };
 
   const removeSong = async (song) => {
@@ -239,7 +314,7 @@ export default function StrokesLyricsAdminPage() {
 
     try {
       await deleteStrokesSong(song._id);
-      if (editingSongId === song._id) resetSongForm();
+      if (editingSongId === song._id) closeForm();
       await loadData();
     } catch (err) {
       setError(err?.response?.data?.message || err?.message || "Failed to delete song.");
@@ -251,357 +326,302 @@ export default function StrokesLyricsAdminPage() {
 
     try {
       await deleteStrokesAlbum(album._id);
-      if (editingAlbumId === album._id) resetAlbumForm();
+      if (editingAlbumId === album._id) closeForm();
       await loadData();
     } catch (err) {
       setError(err?.response?.data?.message || err?.message || "Failed to delete album.");
     }
   };
 
+  const kpis = [
+    { label: "Songs", value: songs.length },
+    { label: "Lyrics", value: totals.lyrics },
+    { label: "Lines", value: totals.lines },
+    { label: "Characters", value: totals.chars },
+  ];
+
   return (
-    <div className="p-4 max-w-7xl mx-auto space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold text-white flex items-center gap-2">
-            <Music size={20} className="text-primary" />
-            Strokes Lyrics Manager
-          </h1>
-          <p className="text-sm text-text-secondary mt-1">
-            Add, edit, and delete songs and lyric lines used by the Strokes widget.
+    <div className="mx-auto w-full max-w-6xl px-4 pb-12 pt-5 sm:px-6 sm:pt-8">
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-semibold tracking-tight text-text-main sm:text-3xl">Strokes Lyrics</h1>
+          <p className="mt-1 text-sm text-text-secondary">
+            Select a song to see its lyrics. The number beside each line is its character count.
           </p>
         </div>
-        <button
-          onClick={loadData}
-          className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-gray-700 bg-surface/70 hover:bg-surface text-text-secondary hover:text-white transition-colors"
-        >
-          <RefreshCw size={14} />
-          Refresh
-        </button>
+        <div className="flex shrink-0 items-center gap-2">
+          <button
+            type="button"
+            onClick={loadData}
+            disabled={loading}
+            className="dash-btn !min-h-[40px]"
+            title="Refresh"
+            aria-label="Refresh"
+          >
+            <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
+          </button>
+          <button type="button" onClick={startNewAlbum} className="dash-btn !min-h-[40px]">
+            Add album
+          </button>
+          <button type="button" onClick={() => startNewSong()} className="bk-cta !min-h-[40px] !w-auto gap-1.5 px-4">
+            <Plus size={16} />
+            Add song
+          </button>
+        </div>
+      </header>
+
+      <div className="dashboard-kpi-panel mt-6 grid grid-cols-2 sm:grid-cols-4">
+        {kpis.map(({ label, value }) => (
+          <div key={label} className="bg-surface px-4 py-3">
+            <p className="text-xs text-text-secondary">{label}</p>
+            <p className="dash-value mt-1 text-xl">{loading && !songs.length ? "–" : value.toLocaleString()}</p>
+          </div>
+        ))}
       </div>
 
-      {error && (
-        <div className="rounded-lg border border-red-500/50 bg-red-500/10 px-3 py-2 text-sm text-red-300">{error}</div>
-      )}
-
-      <form onSubmit={submitSong} className="rounded-xl border border-gray-700/60 bg-surface/70 p-4 space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-medium text-white">{editingSongId ? "Edit Song" : "Add Song"}</h2>
-          {editingSongId && (
-            <button
-              type="button"
-              onClick={resetSongForm}
-              className="inline-flex items-center gap-2 px-2.5 py-1.5 text-xs rounded-md border border-gray-700 hover:border-gray-500 text-text-secondary hover:text-white"
-            >
-              <X size={14} />
-              Cancel Edit
-            </button>
-          )}
-        </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <label className="space-y-1">
-            <span className="text-xs uppercase tracking-wide text-text-tertiary">Song Title</span>
-            <input
-              value={songForm.title}
-              onChange={(e) => setSongForm((prev) => ({ ...prev, title: e.target.value }))}
-              placeholder="Reptilia"
-              className={controlClass}
-              required
-            />
-          </label>
-
-          <label className="space-y-1">
-            <span className="text-xs uppercase tracking-wide text-text-tertiary">Album</span>
-            <select
-              value={songForm.album}
-              onChange={(e) => setSongForm((prev) => ({ ...prev, album: e.target.value }))}
-              className={controlClass}
-              style={{ backgroundColor: "#0b0f14" }}
-              required
-            >
-              <option value="">Select album...</option>
-              {albumOptions.map((album) => (
-                <option key={album._id} value={album._id}>
-                  {formatAlbumLabel(album)}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-
-        <div className="space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="text-xs uppercase tracking-wide text-text-tertiary">Lyrics (edit each line directly)</span>
-            <button
-              type="button"
-              onClick={addLyricLine}
-              className="inline-flex items-center gap-1 rounded-md border border-gray-700 px-2 py-1 text-xs text-text-secondary hover:text-white hover:border-gray-500"
-            >
-              <Plus size={12} />
-              Add Line
-            </button>
+      <div ref={formRef} className="scroll-mt-4">
+        {error && (
+          <div
+            role="alert"
+            className="mt-4 rounded-xl border border-rose-400/25 bg-rose-400/[0.07] px-4 py-3 text-sm text-rose-200"
+          >
+            {error}
           </div>
+        )}
 
-          <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
-            {songForm.lyrics.map((line, idx) => (
-              <div key={`line-${idx}`} className="flex gap-2 items-start">
-                <span className="text-xs text-text-tertiary w-6 text-right pt-2">{idx + 1}</span>
-                <textarea
-                  value={line}
-                  onChange={(e) => updateLyricLine(idx, e.target.value)}
-                  placeholder="Type lyric entry (Shift+Enter/new line supported)"
-                  className={controlClass}
-                  rows={3}
+        {openForm === "song" && (
+          <form onSubmit={submitSong} className="studio-panel mt-6 space-y-4 p-4 sm:p-5">
+            <h2 className="text-base font-semibold text-text-main">{editingSongId ? "Edit song" : "Add song"}</h2>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className="space-y-1.5">
+                <span className="text-xs text-text-secondary">Title</span>
+                <input
+                  value={songForm.title}
+                  onChange={(e) => setSongForm((prev) => ({ ...prev, title: e.target.value }))}
+                  placeholder="Reptilia"
+                  className="bk-field"
+                  required
                 />
-                <button
-                  type="button"
-                  onClick={() => moveLyricLine(idx, -1)}
-                  className="rounded-md border border-gray-700 p-2 text-text-secondary hover:text-white disabled:opacity-40"
-                  disabled={idx === 0}
-                  title="Move up"
+              </label>
+              <label className="space-y-1.5">
+                <span className="text-xs text-text-secondary">Album</span>
+                <select
+                  value={songForm.album}
+                  onChange={(e) => setSongForm((prev) => ({ ...prev, album: e.target.value }))}
+                  className="bk-field"
+                  required
                 >
-                  <ArrowUp size={14} />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => moveLyricLine(idx, 1)}
-                  className="rounded-md border border-gray-700 p-2 text-text-secondary hover:text-white disabled:opacity-40"
-                  disabled={idx === songForm.lyrics.length - 1}
-                  title="Move down"
-                >
-                  <ArrowDown size={14} />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => removeLyricLine(idx)}
-                  className="rounded-md border border-red-700/70 p-2 text-red-300 hover:bg-red-600/20"
-                  title="Remove line"
-                >
-                  <Trash2 size={14} />
-                </button>
-              </div>
-            ))}
-          </div>
-
-          <div className="rounded-lg border border-gray-700/80 bg-[#05080d] p-3">
-            <div className="text-[11px] uppercase tracking-wide text-text-tertiary mb-2">
-              Array Entry Preview (Actual lyrics[])
+                  <option value="">Select an album</option>
+                  {albumOptions.map((album) => (
+                    <option key={album._id} value={album._id}>
+                      {formatAlbumLabel(album)}
+                    </option>
+                  ))}
+                </select>
+              </label>
             </div>
-            <div className="space-y-1 font-mono text-xs">
+
+            <div className="space-y-3">
+              <p className="text-xs text-text-secondary">Lyrics. Press Enter for a new line within a lyric.</p>
               {songForm.lyrics.map((line, idx) => (
-                <div key={`break-preview-${idx}`} className="flex items-start gap-2">
-                  <span className="text-gray-500 w-6 text-right">{idx + 1}</span>
-                  <span className={line.trim() ? "text-gray-200 break-all" : "text-gray-500 italic"}>
-                    {line ? `"${toEscapedNewlines(line)}"` : '"[empty string]"'}
-                  </span>
+                <div key={idx} className="flex items-start gap-2">
+                  <div className="min-w-0 flex-1 space-y-1.5">
+                    <textarea
+                      value={line}
+                      onChange={(e) => updateLyricLine(idx, e.target.value)}
+                      aria-label={`Lyric ${idx + 1}`}
+                      className="bk-field"
+                      rows={4}
+                    />
+                    <LyricStats stats={getLyricStats(line)} />
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => moveLyricLine(idx, -1)}
+                      className="dash-btn dash-btn-icon"
+                      disabled={idx === 0}
+                      title="Move up"
+                      aria-label={`Move lyric ${idx + 1} up`}
+                    >
+                      <ArrowUp size={14} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => moveLyricLine(idx, 1)}
+                      className="dash-btn dash-btn-icon"
+                      disabled={idx === songForm.lyrics.length - 1}
+                      title="Move down"
+                      aria-label={`Move lyric ${idx + 1} down`}
+                    >
+                      <ArrowDown size={14} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => removeLyricLine(idx)}
+                      className="dash-btn dash-btn-icon dash-btn-danger"
+                      title="Remove lyric"
+                      aria-label={`Remove lyric ${idx + 1}`}
+                    >
+                      <X size={14} />
+                    </button>
+                  </div>
                 </div>
               ))}
+              <button type="button" onClick={addLyricLine} className="dash-btn">
+                <Plus size={13} />
+                Add lyric
+              </button>
             </div>
-          </div>
-        </div>
 
-        <button
-          type="submit"
-          disabled={savingSong}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-primary hover:opacity-90 text-white transition-opacity disabled:opacity-60"
-        >
-          {editingSongId ? <Save size={14} /> : <Plus size={14} />}
-          {savingSong ? "Saving..." : editingSongId ? "Update Song" : "Create Song"}
-        </button>
-      </form>
+            <div className="flex gap-2">
+              <button type="submit" disabled={savingSong} className="bk-cta !w-auto px-5">
+                {savingSong ? "Saving…" : "Save song"}
+              </button>
+              <button type="button" onClick={closeForm} className="dash-btn px-4">
+                Cancel
+              </button>
+            </div>
+          </form>
+        )}
 
-      <div className="rounded-xl border border-gray-700/60 bg-surface/70 p-4 space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-medium text-white flex items-center gap-2">
-            <Disc3 size={18} className="text-primary" />
-            Album Manager
-          </h2>
-          {editingAlbumId && (
-            <button
-              type="button"
-              onClick={resetAlbumForm}
-              className="inline-flex items-center gap-2 px-2.5 py-1.5 text-xs rounded-md border border-gray-700 hover:border-gray-500 text-text-secondary hover:text-white"
-            >
-              <X size={14} />
-              Cancel Album Edit
-            </button>
-          )}
-        </div>
-
-        <form onSubmit={submitAlbum} className="grid grid-cols-1 lg:grid-cols-3 gap-3 items-end">
-          <label className="space-y-1">
-            <span className="text-xs uppercase tracking-wide text-text-tertiary">Album Name</span>
-            <input
-              value={albumForm.name}
-              onChange={(e) => setAlbumForm((prev) => ({ ...prev, name: e.target.value }))}
-              placeholder="Is This It"
-              className={controlClass}
-              required
-            />
-          </label>
-
-          <label className="space-y-1">
-            <span className="text-xs uppercase tracking-wide text-text-tertiary">Year</span>
-            <input
-              type="number"
-              min="1900"
-              max="3000"
-              value={albumForm.year}
-              onChange={(e) => setAlbumForm((prev) => ({ ...prev, year: e.target.value }))}
-              placeholder="2001"
-              className={controlClass}
-              required
-            />
-          </label>
-
-          <label className="space-y-1">
-            <span className="text-xs uppercase tracking-wide text-text-tertiary">Cover Image URL</span>
-            <input
-              value={albumForm.coverImageUrl}
-              onChange={(e) => setAlbumForm((prev) => ({ ...prev, coverImageUrl: e.target.value }))}
-              placeholder="https://..."
-              className={controlClass}
-              required
-            />
-          </label>
-
-          <div className="lg:col-span-3">
-            <button
-              type="submit"
-              disabled={savingAlbum}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-primary hover:opacity-90 text-white transition-opacity disabled:opacity-60"
-            >
-              {editingAlbumId ? <Save size={14} /> : <Plus size={14} />}
-              {savingAlbum ? "Saving..." : editingAlbumId ? "Update Album" : "Create Album"}
-            </button>
-          </div>
-        </form>
-
-        <div className="flex flex-wrap justify-between gap-3 items-center">
-          <h3 className="text-base font-medium text-white">Existing Albums</h3>
-          <input
-            value={albumSearch}
-            onChange={(e) => setAlbumSearch(e.target.value)}
-            placeholder="Search albums..."
-            className={`${controlClass} w-full md:w-80`}
-          />
-        </div>
-
-        {loading ? (
-          <div className="text-sm text-text-secondary">Loading albums...</div>
-        ) : filteredAlbums.length === 0 ? (
-          <div className="text-sm text-text-secondary">No albums found.</div>
-        ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-            {filteredAlbums.map((album) => (
-              <article key={album._id} className="rounded-lg border border-gray-700/70 bg-[#0b0f14] p-3 flex gap-3">
-                <img
-                  src={album.coverImageUrl}
-                  alt={album.name}
-                  className="w-14 h-14 rounded-md object-cover border border-gray-700"
-                  onError={(e) => {
-                    e.currentTarget.style.display = "none";
-                  }}
+        {openForm === "album" && (
+          <form onSubmit={submitAlbum} className="studio-panel mt-6 space-y-4 p-4 sm:p-5">
+            <h2 className="text-base font-semibold text-text-main">{editingAlbumId ? "Edit album" : "Add album"}</h2>
+            <div className="grid gap-4 sm:grid-cols-3">
+              <label className="space-y-1.5">
+                <span className="text-xs text-text-secondary">Name</span>
+                <input
+                  value={albumForm.name}
+                  onChange={(e) => setAlbumForm((prev) => ({ ...prev, name: e.target.value }))}
+                  placeholder="Is This It"
+                  className="bk-field"
+                  required
                 />
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <h4 className="text-white font-medium truncate">{album.name}</h4>
-                      <p className="text-xs text-text-secondary">{album.year}</p>
-                    </div>
-                    <div className="flex gap-1">
-                      <button
-                        type="button"
-                        onClick={() => startAlbumEdit(album)}
-                        className="inline-flex items-center gap-1 rounded-md border border-gray-600 px-2 py-1 text-xs text-text-secondary hover:text-white hover:border-gray-400"
-                      >
-                        <Pencil size={12} />
-                        Edit
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => removeAlbum(album)}
-                        className="inline-flex items-center gap-1 rounded-md border border-red-600/70 px-2 py-1 text-xs text-red-300 hover:bg-red-600/20"
-                      >
-                        <Trash2 size={12} />
-                        Delete
-                      </button>
-                    </div>
-                  </div>
-                  <p className="text-xs text-text-tertiary truncate mt-2">{album.coverImageUrl}</p>
-                </div>
-              </article>
-            ))}
-          </div>
+              </label>
+              <label className="space-y-1.5">
+                <span className="text-xs text-text-secondary">Year</span>
+                <input
+                  type="number"
+                  min="1900"
+                  max="3000"
+                  value={albumForm.year}
+                  onChange={(e) => setAlbumForm((prev) => ({ ...prev, year: e.target.value }))}
+                  placeholder="2001"
+                  className="bk-field"
+                  required
+                />
+              </label>
+              <label className="space-y-1.5">
+                <span className="text-xs text-text-secondary">Cover image URL</span>
+                <input
+                  value={albumForm.coverImageUrl}
+                  onChange={(e) => setAlbumForm((prev) => ({ ...prev, coverImageUrl: e.target.value }))}
+                  placeholder="https://…"
+                  className="bk-field"
+                  required
+                />
+              </label>
+            </div>
+            <div className="flex gap-2">
+              <button type="submit" disabled={savingAlbum} className="bk-cta !w-auto px-5">
+                {savingAlbum ? "Saving…" : "Save album"}
+              </button>
+              <button type="button" onClick={closeForm} className="dash-btn px-4">
+                Cancel
+              </button>
+            </div>
+          </form>
         )}
       </div>
 
-      <div className="rounded-xl border border-gray-700/60 bg-surface/70 p-4 space-y-3">
-        <div className="flex flex-wrap justify-between gap-3 items-center">
-          <h2 className="text-lg font-medium text-white">Songs</h2>
-          <input
-            value={songSearch}
-            onChange={(e) => setSongSearch(e.target.value)}
-            placeholder="Search songs, albums, or lyrics..."
-            className={`${controlClass} w-full md:w-80`}
-          />
-        </div>
+      <div className="relative mt-6">
+        <Search
+          size={15}
+          className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary"
+          aria-hidden="true"
+        />
+        <input
+          type="search"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search songs, albums or lyrics"
+          aria-label="Search songs, albums or lyrics"
+          className="bk-field !pl-9"
+        />
+      </div>
 
-        {loading ? (
-          <div className="text-sm text-text-secondary">Loading songs...</div>
-        ) : filteredSongs.length === 0 ? (
-          <div className="text-sm text-text-secondary">No songs found.</div>
-        ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-            {filteredSongs.map((song) => (
-              <article key={song._id} className="rounded-lg border border-gray-700/70 bg-background/40 p-3">
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <h3 className="text-base font-semibold text-white">{song.title}</h3>
-                    <p className="text-xs text-primary mt-0.5">{formatAlbumLabel(song.album)}</p>
-                  </div>
-                  <div className="flex gap-1">
-                    <button
-                      type="button"
-                      onClick={() => startEdit(song)}
-                      className="inline-flex items-center gap-1 rounded-md border border-gray-600 px-2 py-1 text-xs text-text-secondary hover:text-white hover:border-gray-400"
-                    >
-                      <Pencil size={12} />
-                      Edit
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => removeSong(song)}
-                      className="inline-flex items-center gap-1 rounded-md border border-red-600/70 px-2 py-1 text-xs text-red-300 hover:bg-red-600/20"
-                    >
-                      <Trash2 size={12} />
-                      Delete
-                    </button>
-                  </div>
-                </div>
-
-                <div className="mt-3 text-xs text-text-secondary">
-                  <span className="text-text-tertiary">{song?.lyrics?.length || 0}</span> lyric line
-                  {song?.lyrics?.length === 1 ? "" : "s"}
-                </div>
-
-                {song?.lyrics?.length > 0 && (
-                  <ul className="mt-2 space-y-1 max-h-36 overflow-y-auto pr-1">
-                    {song.lyrics.map((line, idx) => (
-                      <li
-                        key={`${song._id}-${idx}`}
-                        className="text-sm text-text-secondary leading-relaxed border-l border-primary/50 pl-2"
-                      >
-                        {line}
-                      </li>
-                    ))}
-                  </ul>
+      {loading && !songs.length ? (
+        <p className="mt-10 text-center text-sm text-text-secondary">Loading lyrics…</p>
+      ) : groups.length === 0 ? (
+        <p className="mt-10 text-center text-sm text-text-secondary">
+          {search.trim() ? "No lyrics match your search." : "No albums yet. Add an album, then add songs to it."}
+        </p>
+      ) : (
+        groups.map(({ album, songCount, songs: albumSongs }) => (
+          <section key={album?._id || "none"} aria-label={formatAlbumLabel(album)} className="mt-10">
+            <div className="flex items-center gap-3 border-b border-white/10 pb-3">
+              <div className="relative grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-md bg-white/[0.05]">
+                <Disc3 size={20} className="text-text-secondary" aria-hidden="true" />
+                {album?.coverImageUrl && (
+                  <img
+                    key={album.coverImageUrl}
+                    src={album.coverImageUrl}
+                    alt=""
+                    loading="lazy"
+                    className="absolute inset-0 h-full w-full object-cover"
+                    onError={(e) => {
+                      e.currentTarget.style.display = "none";
+                    }}
+                  />
                 )}
-              </article>
-            ))}
-          </div>
-        )}
-      </div>
+              </div>
+              <div className="min-w-0 flex-1">
+                <h2 className="truncate text-lg font-semibold text-text-main">{album?.name || "Unknown album"}</h2>
+                <p className="dashboard-meta">
+                  {album && <span>{album.year}</span>}
+                  <span>{plural(albumSongs.length, "song")}</span>
+                </p>
+              </div>
+              {album && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => startNewSong(album._id)}
+                    className="dash-btn dash-btn-icon"
+                    title="Add song to this album"
+                    aria-label={`Add song to ${album.name}`}
+                  >
+                    <Plus size={14} />
+                  </button>
+                  <RowActions
+                    name={album.name}
+                    onEdit={() => startAlbumEdit(album)}
+                    onDelete={() => removeAlbum(album)}
+                    deleteBlocked={songCount > 0 && "Delete or move this album's songs first"}
+                  />
+                </>
+              )}
+            </div>
+
+            {albumSongs.length === 0 ? (
+              <p className="mt-4 text-sm text-text-secondary">No songs saved for this album.</p>
+            ) : (
+              <ul className="dash-rows">
+                {albumSongs.map((song) => (
+                  <SongRow
+                    key={song._id}
+                    song={song}
+                    search={search}
+                    onEdit={() => startEdit(song)}
+                    onDelete={() => removeSong(song)}
+                  />
+                ))}
+              </ul>
+            )}
+          </section>
+        ))
+      )}
     </div>
   );
 }
