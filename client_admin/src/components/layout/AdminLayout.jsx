@@ -36,6 +36,7 @@ import {
   Database,
   Armchair,
   Dog,
+  Gamepad2,
   Award,
   Wallet,
   PieChart,
@@ -494,6 +495,9 @@ const AdminLayout = () => {
               </NavItem>
               <NavItem to="/admin/pokemon-editor" icon={Database} isCollapsed={isSidebarCollapsed}>
                 Pokémon Data Manager
+              </NavItem>
+              <NavItem to="/admin/pokemon-runs" icon={Gamepad2} isCollapsed={isSidebarCollapsed}>
+                Pokémon Runs
               </NavItem>
               <NavItem to="/admin/habbo-rares" icon={Armchair} isCollapsed={isSidebarCollapsed}>
                 Habbo Rares Manager
