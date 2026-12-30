@@ -203,7 +203,7 @@ const BottomNav = ({ onMenuClick }) => {
   }, []);
 
   return (
-    <div className="fixed bottom-0 left-0 right-0 z-50 bg-surface/90 backdrop-blur-md border-t border-gray-700/50 pb-safe">
+    <div className="shrink-0 bg-surface border-t border-gray-700/50 pb-[env(safe-area-inset-bottom)]">
       <div className="h-14 flex items-stretch">
         <div className="h-full border-r border-gray-700/50 shrink-0">
           <BottomNavItem icon={Menu} label="Menu" onClick={onMenuClick} />

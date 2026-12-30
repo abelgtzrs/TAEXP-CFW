@@ -23,6 +23,10 @@ const SpotifyLogSchema = new mongoose.Schema(
     albumName: {
       type: String,
     },
+    // Unset on rows logged before artwork was saved; "" means Spotify has none.
+    albumArtUrl: {
+      type: String,
+    },
     playedAt: {
       type: Date,
       required: true,

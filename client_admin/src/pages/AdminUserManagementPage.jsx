@@ -590,7 +590,7 @@ const AdminUserManagementPage = () => {
       {/* ── Badge Manager Modal ── */}
       {badgeModal.open && (
         <div className="fixed inset-0 bg-background/95 backdrop-blur-sm flex items-center justify-center z-50 p-4 font-mono">
-          <div className="bg-background border-2 border-cyan-400/60 w-full max-w-3xl max-h-[90vh] flex flex-col shadow-[0_0_30px_rgba(34,211,238,0.15)] relative">
+          <div className="bg-background border-2 border-cyan-400/60 w-full max-w-3xl max-h-full flex flex-col shadow-[0_0_30px_rgba(34,211,238,0.15)] relative">
             {/* Header */}
             <div className="flex items-center justify-between px-5 py-3 border-b border-cyan-400/30 bg-cyan-400/5 flex-shrink-0">
               <div className="flex items-center gap-3">

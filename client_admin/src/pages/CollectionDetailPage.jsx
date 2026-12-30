@@ -6,6 +6,7 @@ import api from "../services/api";
 import PageHeader from "../components/ui/PageHeader";
 import CollectionItemCard from "../components/collections/CollectionItemCard";
 import SuccessToast from "../components/ui/SuccessToast";
+import { groupOwnedSnoopys } from "../utils/snoopy";
 
 const collectionConfig = {
   pokemon: { title: "Pokédex Collection", baseField: "basePokemon", displayField: "displayedPokemon", limit: 6 },
@@ -19,6 +20,7 @@ const CollectionDetailPage = () => {
   const { user, setUser } = useAuth();
 
   const [collection, setCollection] = useState([]);
+  const [snoopyCollections, setSnoopyCollections] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [toastOpen, setToastOpen] = useState(false);
@@ -37,6 +39,7 @@ const CollectionDetailPage = () => {
         const response = await api.get(`/users/me/collection/${collectionType}`);
         const fetched = response.data.data || [];
         setCollection(fetched);
+        setSnoopyCollections(response.data.collections || []);
 
         // Reconcile displayed items: if any displayed IDs aren't in the fetched collection
         // (e.g., collectible was deleted), remove them from the displayed array for this type.
@@ -167,6 +170,11 @@ const CollectionDetailPage = () => {
 
   // Get the actual displayed items from the collection - ensure collection is an array
   const displayedItems = Array.isArray(collection) ? collection.filter((item) => displayedIds.includes(item._id)) : [];
+
+  // Snoopys are grouped by collection; every other type, or no collections yet, is one unnamed group.
+  const groups = snoopyCollections.length
+    ? groupOwnedSnoopys(collection, snoopyCollections)
+    : [{ _id: "all", items: Array.isArray(collection) ? collection : [] }];
 
   return (
     <motion.div
@@ -301,21 +309,37 @@ const CollectionDetailPage = () => {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ duration: 0.8, delay: displayedItems.length > 0 ? 1.4 : 0.8 }}
-          className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4 p-4 rounded-lg border"
+          className="space-y-6 p-4 rounded-lg border"
           style={{ background: "var(--color-surface)", borderColor: "var(--color-primary)" }}
         >
-          {Array.isArray(collection) &&
-            collection.map((item, index) => (
-              <CollectionItemCard
-                key={item._id}
-                item={item}
-                config={config}
-                isDisplayed={displayedIds.includes(item._id)}
-                isDisplayFull={displayedIds.length >= config.limit}
-                onSelect={handleUpdateDisplay}
-                isCompact={true}
-              />
-            ))}
+          {groups.map((group) => (
+            <section key={group._id} aria-label={group.name}>
+              {group.name && (
+                <div className="mb-3 flex items-baseline justify-between gap-3">
+                  <h4 className="truncate text-sm font-semibold text-text-main">{group.name}</h4>
+                  <span className="shrink-0 text-xs tabular-nums text-text-secondary">
+                    {group.total ? `${group.items.length} of ${group.total}` : group.items.length}
+                  </span>
+                </div>
+              )}
+              {group.items.length === 0 && group.name && (
+                <p className="text-xs text-text-secondary">None collected yet.</p>
+              )}
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
+                {group.items.map((item) => (
+                  <CollectionItemCard
+                    key={item._id}
+                    item={item}
+                    config={config}
+                    isDisplayed={displayedIds.includes(item._id)}
+                    isDisplayFull={displayedIds.length >= config.limit}
+                    onSelect={handleUpdateDisplay}
+                    isCompact={true}
+                  />
+                ))}
+              </div>
+            </section>
+          ))}
         </motion.div>
       </motion.div>
     </motion.div>

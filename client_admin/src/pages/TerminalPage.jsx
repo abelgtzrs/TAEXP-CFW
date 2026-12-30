@@ -14,7 +14,7 @@ const TerminalPage = () => {
       <div
         className={`${
           isFullScreen
-            ? "fixed inset-0 z-[9999] bg-black p-0 w-screen h-screen"
+            ? "fixed inset-0 z-[9999] bg-black p-0 w-full h-full"
             : "flex-1 min-h-0 bg-black/50 rounded-xl border border-white/10 p-1 shadow-2xl"
         }`}
       >

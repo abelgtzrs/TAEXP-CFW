@@ -1,255 +1,366 @@
-import { useEffect, useMemo, useState } from "react";
-import { Plus, Trash2, Save, Edit2, Image as ImageIcon } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { FolderPlus, Link2, Pencil, Search } from "lucide-react";
 import PageHeader from "../components/ui/PageHeader";
-import { listSnoopys, createSnoopy, updateSnoopy, deleteSnoopy } from "../services/snoopyService";
-import ImageUploader from "../components/forms/ImageUploader";
+import Sheet from "../components/books/Sheet";
+import SnoopyBatchUpload from "../components/snoopy/SnoopyBatchUpload";
+import SnoopyCollectionForm from "../components/snoopy/SnoopyCollectionForm";
+import SnoopyForm from "../components/snoopy/SnoopyForm";
+import { CollectionSelect, RaritySelect } from "../components/snoopy/SnoopySelects";
+import {
+  createSnoopy,
+  createSnoopyCollection,
+  deleteSnoopy,
+  deleteSnoopyCollection,
+  listSnoopyCollections,
+  listSnoopys,
+  snoopyImageUrl,
+  updateSnoopy,
+  updateSnoopyCollection,
+  updateSnoopys,
+} from "../services/snoopyService";
+import { SNOOPY_RARITIES } from "../utils/snoopy";
+import { emitToast } from "../utils/toastBus";
 
-const initialForm = { name: "", imageUrl: "", description: "", rarity: "common" };
-
-const RARITY_OPTIONS = ["common", "uncommon", "rare", "epic", "legendary_snoopy"];
+const ALL = "all";
+const UNSORTED = "unsorted";
+const RARITY = Object.fromEntries(SNOOPY_RARITIES.map((r) => [r.value, r]));
+const errorText = (err, fallback) => err.response?.data?.message || fallback;
 
 export default function SnoopyAdminPage() {
   const [items, setItems] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
+  const [collections, setCollections] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [view, setView] = useState(ALL); // ALL, UNSORTED or a collection ID
   const [search, setSearch] = useState("");
-  const [form, setForm] = useState(initialForm);
-  const [editingId, setEditingId] = useState(null);
+  const [rarity, setRarity] = useState("");
+  const [selected, setSelected] = useState(() => new Set());
+  const [moveTo, setMoveTo] = useState("");
+  const [sheet, setSheet] = useState(null); // { type: "snoopy" | "collection", data }
+  const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState("");
 
-  // Server base URL for absolute image paths (works in dev and prod)
-  const serverBaseUrl = (import.meta.env.VITE_API_BASE_URL || "http://localhost:5000/api").split("/api")[0];
-
-  const buildImageUrl = (url) => {
-    if (!url) return null;
-    if (/^https?:\/\//i.test(url)) return url; // absolute URL
-    // Normalize local paths: Windows backslashes, leading /public, and leading slash
-    let path = url
-      .replace(/\\/g, "/")
-      .replace(/^public\//, "")
-      .replace(/^\/public\//, "");
-    if (path.startsWith("/")) return `${serverBaseUrl}${path}`;
-    return `${serverBaseUrl}/${path}`;
-  };
-
-  const fetchItems = async () => {
-    setLoading(true);
-    setError("");
+  const load = useCallback(async () => {
     try {
-      const data = await listSnoopys();
-      setItems(data);
-    } catch (e) {
-      setError(e.response?.data?.message || "Failed to load Snoopys");
+      const [snoopys, sets] = await Promise.all([listSnoopys(), listSnoopyCollections()]);
+      setItems(snoopys);
+      setCollections(sets);
+      setLoadError("");
+    } catch (err) {
+      setLoadError(errorText(err, "Could not load your Snoopys."));
     } finally {
       setLoading(false);
     }
-  };
-
-  useEffect(() => {
-    fetchItems();
   }, []);
 
-  const filtered = useMemo(() => {
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const counts = useMemo(() => {
+    const byId = {};
+    items.forEach((it) => {
+      const key = it.snoopyCollection || UNSORTED;
+      byId[key] = (byId[key] || 0) + 1;
+    });
+    return byId;
+  }, [items]);
+
+  const shown = useMemo(() => {
     const term = search.trim().toLowerCase();
-    if (!term) return items;
-    return items.filter((it) => it.name.toLowerCase().includes(term) || it.snoopyId.toLowerCase().includes(term));
-  }, [items, search]);
+    return items.filter(
+      (it) =>
+        (view === ALL || (it.snoopyCollection || UNSORTED) === view) &&
+        (!rarity || it.rarity === rarity) &&
+        (!term || it.name.toLowerCase().includes(term) || it.snoopyId.toLowerCase().includes(term)),
+    );
+  }, [items, view, rarity, search]);
 
-  const resetForm = () => {
-    setForm(initialForm);
-    setEditingId(null);
+  const current = collections.find((c) => c._id === view);
+  const allShownSelected = shown.length > 0 && shown.every((it) => selected.has(it._id));
+
+  const openSheet = (type, data = {}) => {
+    setFormError("");
+    setSheet({ type, data });
   };
 
-  const onSubmit = async (e) => {
-    e.preventDefault();
-    setLoading(true);
-    setError("");
+  // Clear the selection with the view so a bulk change can't reach Snoopys that are out of sight.
+  const changeView = (next) => {
+    setView(next);
+    setSelected(new Set());
+  };
+
+  const toggle = (id) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+
+  // Runs a save from the open sheet; on failure the sheet stays open with the reason.
+  const submit = async (action, fallback) => {
+    setSaving(true);
+    setFormError("");
     try {
-      if (editingId) {
-        await updateSnoopy(editingId, form);
-      } else {
-        await createSnoopy(form);
-      }
-      resetForm();
-      await fetchItems();
-    } catch (e) {
-      setError(e.response?.data?.message || "Save failed");
+      await action();
+      setSheet(null);
+      await load();
+    } catch (err) {
+      setFormError(errorText(err, fallback));
     } finally {
-      setLoading(false);
+      setSaving(false);
     }
   };
 
-  const onEdit = (it) => {
-    setEditingId(it._id);
-    setForm({ name: it.name, imageUrl: it.imageUrl, description: it.description || "", rarity: it.rarity || "common" });
-    window.scrollTo({ top: 0, behavior: "smooth" });
+  const saveSnoopy = (form) =>
+    submit(
+      () => (sheet.data._id ? updateSnoopy(sheet.data._id, form) : createSnoopy(form)),
+      "Could not save this Snoopy.",
+    );
+
+  const removeSnoopy = () => {
+    const { _id, name } = sheet.data;
+    if (!window.confirm(`Delete ${name}? Anyone who owns it will lose it. This can't be undone.`)) return;
+    submit(async () => {
+      await deleteSnoopy(_id);
+      setSelected((prev) => new Set([...prev].filter((id) => id !== _id)));
+    }, "Could not delete this Snoopy.");
   };
 
-  const onDelete = async (id) => {
-    if (!confirm("Delete this Snoopy?")) return;
-    setLoading(true);
+  const saveCollection = (form) =>
+    submit(async () => {
+      if (sheet.data._id) return updateSnoopyCollection(sheet.data._id, form);
+      const created = await createSnoopyCollection(form);
+      return changeView(created._id);
+    }, "Could not save this collection.");
+
+  const removeCollection = () => {
+    const { _id, name } = sheet.data;
+    if (!window.confirm(`Delete the collection ${name}? Its Snoopys are kept, without a collection.`)) return;
+    submit(async () => {
+      await deleteSnoopyCollection(_id);
+      setMoveTo("");
+      changeView(ALL);
+    }, "Could not delete this collection.");
+  };
+
+  const applyToSelected = async (changes) => {
+    setSaving(true);
     try {
-      await deleteSnoopy(id);
-      await fetchItems();
-    } catch (e) {
-      alert(e.response?.data?.message || "Delete failed");
+      await updateSnoopys([...selected], changes);
+      setSelected(new Set());
+      await load();
+    } catch (err) {
+      emitToast({ title: "Nothing changed", message: errorText(err, "Please try again.") });
     } finally {
-      setLoading(false);
+      setSaving(false);
     }
   };
+
+  const views = [
+    { id: ALL, name: "All Snoopys", total: items.length },
+    { id: UNSORTED, name: "Not in a collection", total: counts[UNSORTED] || 0 },
+    ...collections.map((c) => ({ id: c._id, name: c.name, total: counts[c._id] || 0 })),
+  ];
 
   return (
-    <div>
-      <PageHeader title="Snoopy Manager" subtitle="Create, edit and delete Snoopy entries." />
-
-      {/* Create / Edit Form */}
-      <form
-        onSubmit={onSubmit}
-        className="p-4 rounded-lg border mb-6"
-        style={{ background: "var(--color-surface)", borderColor: "var(--color-primary)" }}
-      >
-        <div className="grid md:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-xs font-medium text-text-secondary mb-1">Name</label>
-            <input
-              value={form.name}
-              onChange={(e) => setForm({ ...form, name: e.target.value })}
-              className="w-full bg-background rounded px-3 py-2 border border-primary"
-              placeholder="Snoopy name"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-medium text-text-secondary mb-1">Image URL</label>
-            <input
-              value={form.imageUrl}
-              onChange={(e) => setForm({ ...form, imageUrl: e.target.value })}
-              className="w-full bg-background rounded px-3 py-2 border border-primary"
-              placeholder="/uploads/snoopys/file.png or https://..."
-            />
-            <div className="mt-2">
-              <ImageUploader label="Upload Image" onUploaded={(url) => setForm((f) => ({ ...f, imageUrl: url }))} />
-              {form.imageUrl && (
-                <div className="mt-2 w-24 h-24 bg-background rounded flex items-center justify-center overflow-hidden border border-primary">
-                  <img
-                    src={buildImageUrl(form.imageUrl)}
-                    alt="preview"
-                    className="max-w-full max-h-full object-contain"
-                    onError={(e) => {
-                      console.warn("Snoopy preview failed to load", {
-                        original: form.imageUrl,
-                        resolved: e.currentTarget?.src,
-                      });
-                    }}
-                  />
-                </div>
-              )}
-            </div>
-          </div>
-          <div className="md:col-span-2">
-            <label className="block text-xs font-medium text-text-secondary mb-1">Description</label>
-            <textarea
-              value={form.description}
-              onChange={(e) => setForm({ ...form, description: e.target.value })}
-              className="w-full bg-background rounded px-3 py-2 border border-primary"
-              rows={2}
-              placeholder="Optional"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-medium text-text-secondary mb-1">Rarity</label>
-            <select
-              value={form.rarity}
-              onChange={(e) => setForm({ ...form, rarity: e.target.value })}
-              className="w-full bg-background rounded px-3 py-2 border border-primary"
-            >
-              {RARITY_OPTIONS.map((r) => (
-                <option key={r} value={r}>
-                  {r}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="flex items-end">
-            <button
-              type="submit"
-              disabled={loading}
-              className="inline-flex items-center gap-2 bg-primary text-white px-4 py-2 rounded hover:opacity-90"
-            >
-              <Save size={16} /> {editingId ? "Update" : "Create"}
+    <div className="space-y-5">
+      <PageHeader
+        title="Snoopy Manager"
+        subtitle="Upload images in batches and sort them into collections."
+        actions={
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => openSheet("snoopy")} className="dash-btn">
+              <Link2 size={14} aria-hidden="true" /> Add from a link
             </button>
-            {editingId && (
-              <button
-                type="button"
-                onClick={resetForm}
-                className="ml-2 px-3 py-2 rounded border border-primary bg-background text-text-main hover:opacity-90"
-              >
+            <button type="button" onClick={() => openSheet("collection")} className="dash-btn dash-btn-primary">
+              <FolderPlus size={14} aria-hidden="true" /> New collection
+            </button>
+          </div>
+        }
+      />
+
+      <SnoopyBatchUpload collections={collections} defaultCollection={current?._id || ""} onAdded={load} />
+
+      {loadError && (
+        <div role="alert" className="dash-empty">
+          {loadError}{" "}
+          <button type="button" onClick={load} className="underline">
+            Try again
+          </button>
+        </div>
+      )}
+
+      <div className="snoopy-layout">
+        <nav aria-label="Collections" className="snoopy-views scrollbar-hide">
+          {views.map((v) => (
+            <button key={v.id} type="button" onClick={() => changeView(v.id)} aria-pressed={view === v.id}>
+              <span className="truncate">{v.name}</span>
+              <span className="tabular-nums opacity-70">{v.total}</span>
+            </button>
+          ))}
+        </nav>
+
+        <section aria-label={current?.name || views.find((v) => v.id === view)?.name} className="min-w-0">
+          {current && (
+            <div className="mb-4 flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <h2 className="truncate text-base font-semibold text-text-main">{current.name}</h2>
+                {current.description && <p className="mt-0.5 text-xs text-text-secondary">{current.description}</p>}
+              </div>
+              <button type="button" onClick={() => openSheet("collection", current)} className="dash-btn shrink-0">
+                <Pencil size={13} aria-hidden="true" /> Edit collection
+              </button>
+            </div>
+          )}
+
+          <div className="mb-4 flex flex-wrap items-center gap-2">
+            <label className="relative min-w-[180px] flex-1">
+              <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-text-secondary" aria-hidden="true" />
+              <input
+                type="search"
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setSelected(new Set());
+                }}
+                placeholder="Search by name"
+                aria-label="Search Snoopys"
+                className="dash-input w-full !pl-8"
+              />
+            </label>
+            <RaritySelect
+              placeholder="Any rarity"
+              value={rarity}
+              onChange={(e) => {
+                setRarity(e.target.value);
+                setSelected(new Set());
+              }}
+              aria-label="Filter by rarity"
+              className="dash-input"
+            />
+            <button
+              type="button"
+              disabled={!shown.length}
+              onClick={() => setSelected(allShownSelected ? new Set() : new Set(shown.map((it) => it._id)))}
+              className="dash-btn"
+            >
+              {allShownSelected ? "Clear selection" : "Select all"}
+            </button>
+          </div>
+
+          {shown.length > 0 ? (
+            <ul className="snoopy-grid">
+              {shown.map((it) => (
+                <li key={it._id} className={`snoopy-tile ${selected.has(it._id) ? "is-selected" : ""}`}>
+                  <button type="button" onClick={() => openSheet("snoopy", it)} aria-label={`Edit ${it.name}`}>
+                    <span className="snoopy-tile-art">
+                      <img src={snoopyImageUrl(it.imageUrl)} alt="" loading="lazy" />
+                    </span>
+                    <span className="block truncate text-[13px] font-medium text-text-main">{it.name}</span>
+                    <span className="mt-0.5 flex items-center gap-1.5 text-xs text-text-secondary">
+                      <span
+                        className="h-1.5 w-1.5 rounded-full"
+                        style={{ background: RARITY[it.rarity]?.color }}
+                        aria-hidden="true"
+                      />
+                      {RARITY[it.rarity]?.label || it.rarity}
+                    </span>
+                  </button>
+                  <label className="snoopy-tile-check">
+                    <input
+                      type="checkbox"
+                      checked={selected.has(it._id)}
+                      onChange={() => toggle(it._id)}
+                      aria-label={`Select ${it.name}`}
+                    />
+                  </label>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            !loadError && (
+              <p className="dash-empty">
+                {loading
+                  ? "Loading Snoopys…"
+                  : search || rarity
+                    ? "No Snoopys match. Try a different search or rarity."
+                    : current
+                      ? "This collection is empty. Upload images above, or select Snoopys elsewhere and move them here."
+                      : view === UNSORTED && items.length
+                        ? "Every Snoopy is in a collection."
+                        : "No Snoopys yet. Drop some images above to start."}
+              </p>
+            )
+          )}
+
+          {selected.size > 0 && (
+            <div role="region" aria-label="Selected Snoopys" className="snoopy-bulk">
+              <span className="text-[13px] font-medium tabular-nums text-text-main">{selected.size} selected</span>
+              <div className="flex items-center gap-2">
+                <CollectionSelect
+                  collections={collections}
+                  value={moveTo}
+                  onChange={(e) => setMoveTo(e.target.value)}
+                  aria-label="Collection to move to"
+                  className="dash-input min-w-0"
+                />
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => applyToSelected({ snoopyCollection: moveTo || null })}
+                  className="dash-btn dash-btn-primary"
+                >
+                  Move
+                </button>
+              </div>
+              <RaritySelect
+                placeholder="Set rarity"
+                value=""
+                disabled={saving}
+                onChange={(e) => applyToSelected({ rarity: e.target.value })}
+                aria-label="Set rarity"
+                className="dash-input"
+              />
+              <button type="button" onClick={() => setSelected(new Set())} className="dash-btn">
                 Cancel
               </button>
-            )}
-          </div>
-          <div className="md:col-span-2">
-            <div className="text-[11px] text-text-secondary">
-              Tip: Use the uploader above (recommended) or set a URL. For local files, the server serves{" "}
-              <code>/uploads/snoopys/*</code>.
             </div>
-          </div>
-        </div>
-      </form>
-
-      {/* List */}
-      <div
-        className="rounded-lg border"
-        style={{ background: "var(--color-surface)", borderColor: "var(--color-primary)" }}
-      >
-        <div className="p-3 border-b" style={{ borderColor: "var(--color-primary)" }}>
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="text-sm font-semibold text-primary">All Snoopy Entries</h3>
-            <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search by name or id..."
-              className="bg-background rounded px-2 py-1 text-xs border border-primary"
-            />
-          </div>
-        </div>
-        <div className="divide-y" style={{ borderColor: "var(--color-primary)" }}>
-          {filtered.map((it) => (
-            <div key={it._id} className="p-3 flex items-center gap-3">
-              <div className="w-12 h-12 rounded-md bg-background flex items-center justify-center overflow-hidden">
-                {it.imageUrl ? (
-                  <img
-                    src={buildImageUrl(it.imageUrl)}
-                    alt={it.name}
-                    className="max-w-full max-h-full object-contain"
-                  />
-                ) : (
-                  <ImageIcon size={20} className="text-text-secondary" />
-                )}
-              </div>
-              <div className="flex-1">
-                <div className="text-sm font-semibold text-text-main">{it.name}</div>
-                <div className="text-xs text-text-secondary">
-                  {it.snoopyId} • {it.rarity}
-                </div>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => onEdit(it)}
-                  className="px-3 py-1 text-xs rounded border border-primary bg-background text-text-main hover:opacity-90 inline-flex items-center gap-1"
-                >
-                  <Edit2 size={14} /> Edit
-                </button>
-                <button
-                  onClick={() => onDelete(it._id)}
-                  className="px-3 py-1 text-xs rounded bg-red-600 hover:bg-red-500 text-white inline-flex items-center gap-1"
-                >
-                  <Trash2 size={14} /> Delete
-                </button>
-              </div>
-            </div>
-          ))}
-          {filtered.length === 0 && <div className="p-4 text-center text-sm text-text-secondary">No entries.</div>}
-        </div>
+          )}
+        </section>
       </div>
+
+      <Sheet
+        open={sheet?.type === "snoopy"}
+        onClose={() => setSheet(null)}
+        title={sheet?.data._id ? "Edit Snoopy" : "Add from a link"}
+      >
+        {sheet?.type === "snoopy" && (
+          <SnoopyForm
+            snoopy={sheet.data._id ? sheet.data : { snoopyCollection: current?._id }}
+            collections={collections}
+            saving={saving}
+            error={formError}
+            onSave={saveSnoopy}
+            onDelete={removeSnoopy}
+          />
+        )}
+      </Sheet>
+      <Sheet
+        open={sheet?.type === "collection"}
+        onClose={() => setSheet(null)}
+        title={sheet?.data._id ? "Edit collection" : "New collection"}
+      >
+        {sheet?.type === "collection" && (
+          <SnoopyCollectionForm
+            collection={sheet.data}
+            saving={saving}
+            error={formError}
+            onSave={saveCollection}
+            onDelete={removeCollection}
+          />
+        )}
+      </Sheet>
     </div>
   );
 }

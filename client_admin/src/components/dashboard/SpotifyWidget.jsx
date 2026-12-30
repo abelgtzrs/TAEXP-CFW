@@ -63,7 +63,10 @@ const SpotifyWidget = () => {
                   id: lastTrack.trackId,
                   name: lastTrack.trackName,
                   artists: [{ name: lastTrack.artistName }],
-                  album: { name: lastTrack.albumName, images: [] },
+                  album: {
+                    name: lastTrack.albumName,
+                    images: lastTrack.albumArtUrl ? [{ url: lastTrack.albumArtUrl }] : [],
+                  },
                   duration_ms: lastTrack.durationMs,
                 },
                 played_at: lastTrack.playedAt,

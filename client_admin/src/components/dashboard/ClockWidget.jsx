@@ -1,15 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import {
-  Activity,
   Battery,
-  Calendar,
   Chrome,
-  Clock,
   Flower,
   Globe,
   Laptop,
   Leaf,
-  MapPin,
   Monitor,
   Moon,
   Server,
@@ -20,99 +16,68 @@ import {
   Sunset,
   Wifi,
   WifiOff,
-  Zap,
 } from "lucide-react";
 import Widget from "../ui/Widget";
 
 const AnalogClock = ({ time }) => {
   const seconds = time.getSeconds();
   const minutes = time.getMinutes();
-  const hours = time.getHours();
-
-  const secondHandRotation = seconds * 6;
-  const minuteHandRotation = minutes * 6 + seconds * 0.1;
-  const hourHandRotation = (hours % 12) * 30 + minutes * 0.5;
+  const hands = [
+    { y2: 28, width: 3.5, color: "var(--color-text-main)", deg: (time.getHours() % 12) * 30 + minutes * 0.5 },
+    { y2: 17, width: 2.5, color: "var(--color-text-main)", deg: minutes * 6 + seconds * 0.1 },
+    { y2: 14, width: 1.25, color: "var(--color-primary)", deg: seconds * 6 },
+  ];
 
   return (
-    <div className="w-24 h-24 rounded-xl border border-white/15 bg-black/40 p-1.5 shrink-0">
-      <svg viewBox="0 0 100 100" className="w-full h-full">
-        <defs>
-          <radialGradient id="clockGlow" cx="50%" cy="50%" r="60%">
-            <stop offset="0%" stopColor="#131a23" />
-            <stop offset="100%" stopColor="#06090f" />
-          </radialGradient>
-        </defs>
-        <circle cx="50" cy="50" r="47" fill="url(#clockGlow)" stroke="#ffffff22" strokeWidth="2" />
-        {[...Array(12)].map((_, i) => {
-          const deg = i * 30;
-          return (
-            <line
-              key={i}
-              x1="50"
-              y1="8"
-              x2="50"
-              y2={i % 3 === 0 ? "15" : "12"}
-              stroke={i % 3 === 0 ? "#d1d5db" : "#6b7280"}
-              strokeWidth={i % 3 === 0 ? "2" : "1"}
-              transform={`rotate(${deg} 50 50)`}
-            />
-          );
-        })}
+    <svg viewBox="0 0 100 100" className="h-20 w-20 shrink-0" aria-hidden="true">
+      <circle cx="50" cy="50" r="48" fill="rgba(255,255,255,0.02)" stroke="rgba(255,255,255,0.12)" strokeWidth="1.25" />
+      {[...Array(12)].map((_, i) => (
         <line
+          key={i}
+          x1="50"
+          y1="8"
+          x2="50"
+          y2={i % 3 === 0 ? 15 : 12}
+          stroke="var(--color-text-secondary)"
+          strokeWidth={i % 3 === 0 ? 2 : 1}
+          opacity={i % 3 === 0 ? 1 : 0.5}
+          transform={`rotate(${i * 30} 50 50)`}
+        />
+      ))}
+      {hands.map(({ y2, width, color, deg }) => (
+        <line
+          key={y2}
           x1="50"
           y1="50"
           x2="50"
-          y2="28"
-          stroke="#d1d5db"
-          strokeWidth="4"
+          y2={y2}
+          stroke={color}
+          strokeWidth={width}
           strokeLinecap="round"
-          transform={`rotate(${hourHandRotation} 50 50)`}
+          transform={`rotate(${deg} 50 50)`}
         />
-        <line
-          x1="50"
-          y1="50"
-          x2="50"
-          y2="17"
-          stroke="#f8fafc"
-          strokeWidth="2.5"
-          strokeLinecap="round"
-          transform={`rotate(${minuteHandRotation} 50 50)`}
-        />
-        <line
-          x1="50"
-          y1="53"
-          x2="50"
-          y2="14"
-          stroke="#34d399"
-          strokeWidth="1.5"
-          strokeLinecap="round"
-          transform={`rotate(${secondHandRotation} 50 50)`}
-        />
-        <circle cx="50" cy="50" r="3.5" fill="#34d399" />
-      </svg>
-    </div>
+      ))}
+      <circle cx="50" cy="50" r="3" fill="var(--color-primary)" />
+    </svg>
   );
 };
 
-const Sparkline = ({ values = [], color = "#34d399" }) => {
-  if (!values.length) return <div className="h-8 w-full" />;
+const Sparkline = ({ values }) => {
+  if (!values.length) return <div className="h-7 w-full" />;
   const max = Math.max(...values);
   const min = Math.min(...values);
   const range = Math.max(max - min, 1);
   const points = values
-    .map((v, i) => {
-      const x = (i / Math.max(values.length - 1, 1)) * 100;
-      const y = 100 - ((v - min) / range) * 100;
-      return `${x},${y}`;
-    })
+    .map((v, i) => `${(i / Math.max(values.length - 1, 1)) * 100},${96 - ((v - min) / range) * 92}`)
     .join(" ");
 
   return (
-    <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="h-8 w-full">
+    <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="h-7 w-full" aria-hidden="true">
       <polyline
         fill="none"
-        stroke={color}
-        strokeWidth="3"
+        stroke="var(--color-primary)"
+        strokeWidth="1.5"
+        vectorEffect="non-scaling-stroke"
         strokeLinecap="round"
         strokeLinejoin="round"
         points={points}
@@ -121,45 +86,59 @@ const Sparkline = ({ values = [], color = "#34d399" }) => {
   );
 };
 
-const RingGauge = ({ value = 0, color = "#22d3ee", label = "", sublabel = "" }) => {
-  const clamped = Math.max(0, Math.min(100, value));
+const Section = ({ title, children }) => (
+  <section className="min-w-0">
+    <h4 className="mb-1.5 text-xs font-medium text-text-main">{title}</h4>
+    {children}
+  </section>
+);
+
+const Row = ({ icon, label, children }) => {
+  const Icon = icon;
   return (
-    <div className="flex items-center gap-2 rounded-lg border border-white/10 bg-black/30 px-2 py-1.5">
-      <div
-        className="h-9 w-9 rounded-full grid place-items-center text-[10px] font-semibold text-white"
-        style={{
-          background: `conic-gradient(${color} ${clamped * 3.6}deg, rgba(255,255,255,0.08) 0deg)`,
-        }}
-      >
-        <div className="h-6 w-6 rounded-full bg-black/80 grid place-items-center">{clamped}</div>
-      </div>
-      <div className="min-w-0">
-        <div className="text-[10px] uppercase tracking-wide text-white/50">{label}</div>
-        <div className="text-[10px] text-white/80 truncate">{sublabel}</div>
-      </div>
+    <div className="flex items-center justify-between gap-3 py-1.5 text-xs">
+      <span className="flex items-center gap-2 text-text-secondary">
+        {Icon && <Icon size={13} strokeWidth={1.75} aria-hidden="true" />}
+        {label}
+      </span>
+      <span className="truncate tabular-nums text-text-main">{children}</span>
     </div>
   );
 };
 
-const BinaryClockRow = ({ label, value, bits = 6 }) => {
-  const bin = value.toString(2).padStart(bits, "0");
-  return (
-    <div className="flex items-center justify-between gap-2">
-      <span className="text-[10px] text-white/55 w-6">{label}</span>
-      <div className="flex items-center gap-1">
-        {bin.split("").map((bit, i) => (
-          <span
-            key={`${label}-${i}`}
-            className={`h-2.5 w-2.5 rounded-sm border ${
-              bit === "1" ? "bg-emerald-400 border-emerald-300/60" : "bg-black/50 border-white/15"
-            }`}
-          />
-        ))}
-      </div>
-      <span className="font-mono text-[10px] text-white/80 w-6 text-right">{value}</span>
+const Tile = ({ label, children }) => (
+  <div className="dash-tile min-w-0">
+    <div className="text-[11px] text-text-secondary">{label}</div>
+    <div className="dash-value mt-0.5 truncate text-xs">{children}</div>
+  </div>
+);
+
+const ProgressRow = ({ label, value }) => (
+  <div className="py-1.5">
+    <div className="flex justify-between text-xs">
+      <span className="text-text-secondary">{label}</span>
+      <span className="tabular-nums text-text-main">{value}%</span>
     </div>
-  );
-};
+    <div className="dash-meter mt-1.5" aria-hidden="true">
+      <span style={{ width: `${value}%` }} />
+    </div>
+  </div>
+);
+
+const BinaryClockRow = ({ label, value, bits = 6 }) => (
+  <Row label={label}>
+    <span className="flex items-center gap-1">
+      {value
+        .toString(2)
+        .padStart(bits, "0")
+        .split("")
+        .map((bit, i) => (
+          <span key={i} className={`h-2.5 w-2.5 rounded-sm ${bit === "1" ? "bg-primary" : "bg-white/[0.08]"}`} />
+        ))}
+      <span className="w-6 text-right">{value}</span>
+    </span>
+  </Row>
+);
 
 const ClockWidget = () => {
   const [time, setTime] = useState(new Date());
@@ -336,11 +315,8 @@ const ClockWidget = () => {
   }, [time]);
 
   const season = getSeason(time);
-  const SeasonIcon = season.icon;
   const browser = getBrowserInfo();
-  const BrowserIcon = browser.icon;
   const device = getDeviceInfo();
-  const DeviceIcon = device.icon;
   const weekProgress = getWeekProgress(time);
   const yearProgress = getYearProgress(time);
   const monthProgress = getMonthProgress(time);
@@ -359,253 +335,116 @@ const ClockWidget = () => {
   ];
 
   return (
-    <Widget title="Temporal Ops Console" className="h-full" variant="plain">
-      <div className="h-full overflow-y-auto scrollbar-hide rounded-xl border border-white/10 bg-gradient-to-b from-black/35 to-black/55 p-2.5 space-y-2">
-        <div className="grid grid-cols-[auto,1fr] gap-2 rounded-xl border border-white/10 bg-black/35 p-2">
+    <Widget title="Temporal Ops Console" className="h-full" variant="plain" padding="p-4">
+      <div className="space-y-5">
+        <div className="flex items-center gap-4">
           <AnalogClock time={time} />
           <div className="min-w-0">
-            <div className="text-[10px] uppercase tracking-[0.18em] text-white/45">Local Time</div>
-            <div className="font-mono text-2xl sm:text-3xl font-semibold text-white leading-none mt-1">
+            <div className="text-3xl font-semibold leading-none tracking-tight tabular-nums text-text-main">
               {zoneTime(undefined)}
             </div>
-            <div className="mt-1 text-[11px] text-white/70 truncate">
-              {time.toLocaleDateString("en-US", {
-                weekday: "short",
-                year: "numeric",
-                month: "short",
-                day: "2-digit",
-              })}
-            </div>
-            <div className="mt-1 grid grid-cols-3 gap-1 text-[10px]">
-              <div className="rounded-md bg-black/40 px-1.5 py-1 border border-white/10">
-                <div className="text-white/45">UTC</div>
-                <div className="font-mono text-white/90">{zoneTime("UTC")}</div>
-              </div>
-              <div className="rounded-md bg-black/40 px-1.5 py-1 border border-white/10">
-                <div className="text-white/45">NYC</div>
-                <div className="font-mono text-white/90">{zoneTime("America/New_York")}</div>
-              </div>
-              <div className="rounded-md bg-black/40 px-1.5 py-1 border border-white/10">
-                <div className="text-white/45">TOK</div>
-                <div className="font-mono text-white/90">{zoneTime("Asia/Tokyo")}</div>
-              </div>
+            <div className="mt-2 text-xs text-text-secondary">
+              {time.toLocaleDateString("en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}
             </div>
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-2">
-          <div className="rounded-xl border border-white/10 bg-black/35 p-2">
-            <div className="flex items-center justify-between text-[10px] text-white/55 uppercase tracking-wide">
-              <span>Week Progress</span>
-              <span className="text-white/85">{weekProgress}%</span>
+        <div className="clock-grid">
+          <Section title="Time zones">
+            <div className="dash-rows">
+              {timeMatrix.map((row) => (
+                <Row key={row.label} label={row.label}>
+                  {zoneTime(row.tz)}
+                </Row>
+              ))}
             </div>
-            <div className="mt-1 h-1.5 w-full rounded-full bg-white/10 overflow-hidden">
-              <div
-                className="h-full rounded-full bg-emerald-400 transition-all duration-700"
-                style={{ width: `${weekProgress}%` }}
-              />
-            </div>
-          </div>
-          <div className="rounded-xl border border-white/10 bg-black/35 p-2">
-            <div className="flex items-center justify-between text-[10px] text-white/55 uppercase tracking-wide">
-              <span>Year Progress</span>
-              <span className="text-white/85">{yearProgress}%</span>
-            </div>
-            <div className="mt-1 h-1.5 w-full rounded-full bg-white/10 overflow-hidden">
-              <div
-                className="h-full rounded-full bg-cyan-400 transition-all duration-700"
-                style={{ width: `${yearProgress}%` }}
-              />
-            </div>
-          </div>
+          </Section>
+          <Section title="Progress">
+            <ProgressRow label="Day" value={dayProgress} />
+            <ProgressRow label="Week" value={weekProgress} />
+            <ProgressRow label="Month" value={monthProgress} />
+            <ProgressRow label="Year" value={yearProgress} />
+          </Section>
         </div>
 
-        <div className="grid grid-cols-2 gap-2">
-          <div className="space-y-1.5">
-            <RingGauge value={dayProgress} color="#34d399" label="Day Cycle" sublabel={`${dayProgress}% elapsed`} />
-            <RingGauge
-              value={monthProgress}
-              color="#38bdf8"
-              label="Month Cycle"
-              sublabel={`${monthProgress}% elapsed`}
-            />
-            <RingGauge value={yearProgress} color="#a78bfa" label="Year Cycle" sublabel={`${yearProgress}% elapsed`} />
-          </div>
-          <div className="rounded-xl border border-white/10 bg-black/35 p-2 space-y-1.5">
-            <div className="text-[10px] uppercase tracking-wide text-white/50">Encoded Time</div>
-            <div className="rounded-md border border-white/10 bg-black/40 px-2 py-1">
-              <div className="text-[10px] text-white/45">Hex Clock</div>
-              <div className="font-mono text-[12px] text-cyan-300">{hexTime}</div>
-            </div>
-            <div className="rounded-md border border-white/10 bg-black/40 px-2 py-1 space-y-1">
-              <div className="text-[10px] text-white/45">Binary Clock</div>
-              <BinaryClockRow label="H" value={time.getHours()} bits={5} />
-              <BinaryClockRow label="M" value={time.getMinutes()} bits={6} />
-              <BinaryClockRow label="S" value={time.getSeconds()} bits={6} />
-            </div>
-          </div>
+        <div className="clock-tiles">
+          <Tile label="Day of year">{getDayOfYear(time)}</Tile>
+          <Tile label="Week">{getWeekOfYear(time)}</Tile>
+          <Tile label="Month">{time.toLocaleDateString("en-US", { month: "short" })}</Tile>
+          <Tile label="Quarter">Q{getQuarter(time)}</Tile>
+          <Tile label="ISO date">{time.toISOString().slice(0, 10)}</Tile>
+          <Tile label="Unix">{Math.floor(time.getTime() / 1000)}</Tile>
+          <Tile label="Zone">{timezone}</Tile>
+          <Tile label="Next hour">{getTimeUntilNextHour(time)}</Tile>
+          <Tile label="To new year">{getDaysUntilNewYear(time)}d</Tile>
+          <Tile label="Memory">{perf.memory} MB</Tile>
+          <Tile label="FPS">{perf.fps}</Tile>
+          <Tile label="Latency">{latency} ms</Tile>
         </div>
 
-        <div className="grid grid-cols-4 gap-1.5 text-[10px]">
-          <div className="rounded-lg border border-white/10 bg-black/30 p-1.5">
-            <div className="text-white/45">DOY</div>
-            <div className="mt-0.5 text-white font-semibold flex items-center gap-1">
-              <Calendar size={11} /> {getDayOfYear(time)}
+        <div className="grid grid-cols-3 gap-4">
+          {[
+            ["FPS", perfHistory.fps],
+            ["Memory", perfHistory.memory],
+            ["Latency", perfHistory.latency],
+          ].map(([label, values]) => (
+            <div key={label} className="min-w-0">
+              <div className="mb-1 text-[11px] text-text-secondary">{label} trend</div>
+              <Sparkline values={values} />
             </div>
-          </div>
-          <div className="rounded-lg border border-white/10 bg-black/30 p-1.5">
-            <div className="text-white/45">Week</div>
-            <div className="mt-0.5 text-white font-semibold">{getWeekOfYear(time)}</div>
-          </div>
-          <div className="rounded-lg border border-white/10 bg-black/30 p-1.5">
-            <div className="text-white/45">Unix</div>
-            <div className="mt-0.5 text-white font-semibold truncate">{Math.floor(time.getTime() / 1000)}</div>
-          </div>
-          <div className="rounded-lg border border-white/10 bg-black/30 p-1.5">
-            <div className="text-white/45">To NY</div>
-            <div className="mt-0.5 text-white font-semibold">{getDaysUntilNewYear(time)}d</div>
-          </div>
-
-          <div className="rounded-lg border border-white/10 bg-black/30 p-1.5">
-            <div className="text-white/45">Quarter</div>
-            <div className="mt-0.5 text-white font-semibold">Q{getQuarter(time)}</div>
-          </div>
-          <div className="rounded-lg border border-white/10 bg-black/30 p-1.5">
-            <div className="text-white/45">Latency</div>
-            <div className="mt-0.5 text-amber-300 font-semibold">{latency} ms</div>
-          </div>
-          <div className="rounded-lg border border-white/10 bg-black/30 p-1.5">
-            <div className="text-white/45">Month</div>
-            <div className="mt-0.5 text-white font-semibold">
-              {time.toLocaleDateString("en-US", { month: "short" })}
-            </div>
-          </div>
-          <div className="rounded-lg border border-white/10 bg-black/30 p-1.5">
-            <div className="text-white/45">ISO Date</div>
-            <div className="mt-0.5 text-white font-semibold truncate">{time.toISOString().slice(0, 10)}</div>
-          </div>
-
-          <div className="rounded-lg border border-white/10 bg-black/30 p-1.5">
-            <div className="text-white/45">Next Hr</div>
-            <div className="mt-0.5 text-white font-semibold flex items-center gap-1">
-              <Clock size={11} /> {getTimeUntilNextHour(time)}
-            </div>
-          </div>
-          <div className="rounded-lg border border-white/10 bg-black/30 p-1.5">
-            <div className="text-white/45">Zone</div>
-            <div className="mt-0.5 text-white font-semibold flex items-center gap-1">
-              <MapPin size={11} /> {timezone}
-            </div>
-          </div>
-          <div className="rounded-lg border border-white/10 bg-black/30 p-1.5">
-            <div className="text-white/45">Memory</div>
-            <div className="mt-0.5 text-emerald-300 font-semibold">{perf.memory} MB</div>
-          </div>
-          <div className="rounded-lg border border-white/10 bg-black/30 p-1.5">
-            <div className="text-white/45">FPS</div>
-            <div className="mt-0.5 text-cyan-300 font-semibold">{perf.fps}</div>
-          </div>
+          ))}
         </div>
 
-        <div className="rounded-xl border border-white/10 bg-black/35 p-2">
-          <div className="grid grid-cols-3 gap-2">
-            <div>
-              <div className="text-[10px] uppercase tracking-wide text-white/45 mb-1">FPS Trend</div>
-              <Sparkline values={perfHistory.fps} color="#22d3ee" />
+        <div className="clock-grid">
+          <Section title="Astronomy">
+            <div className="dash-rows">
+              <Row icon={Sunrise} label="Sunrise">
+                {sun.sunrise}
+              </Row>
+              <Row icon={Sunset} label="Sunset">
+                {sun.sunset}
+              </Row>
+              <Row icon={Moon} label="Moon">
+                {getMoonPhase(time)}
+              </Row>
+              <Row icon={season.icon} label="Season">
+                {season.name}
+              </Row>
             </div>
-            <div>
-              <div className="text-[10px] uppercase tracking-wide text-white/45 mb-1">Memory Trend</div>
-              <Sparkline values={perfHistory.memory} color="#34d399" />
+          </Section>
+          <Section title="System">
+            <div className="dash-rows">
+              <Row icon={device.icon} label="Device">
+                {device.text}
+              </Row>
+              <Row icon={browser.icon} label="Browser">
+                {browser.text}
+              </Row>
+              <Row icon={Battery} label="Power">
+                {getBatteryInfo()}
+              </Row>
+              <Row icon={networkStatus === "online" ? Wifi : WifiOff} label="Network">
+                {networkStatus === "online" ? `Online, ${getConnectionType()}` : "Offline"}
+              </Row>
             </div>
-            <div>
-              <div className="text-[10px] uppercase tracking-wide text-white/45 mb-1">Latency Trend</div>
-              <Sparkline values={perfHistory.latency} color="#f59e0b" />
-            </div>
-          </div>
+          </Section>
         </div>
 
-        <div className="rounded-xl border border-white/10 bg-black/35 p-2">
-          <div className="text-[10px] uppercase tracking-wide text-white/50 mb-1">Timezone Matrix</div>
-          <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-[10px]">
-            {timeMatrix.map((row) => (
-              <div key={row.label} className="flex items-center justify-between border-b border-white/5 pb-0.5">
-                <span className="text-white/60">{row.label}</span>
-                <span className="font-mono text-white/85">{zoneTime(row.tz)}</span>
-              </div>
-            ))}
+        <Section title="Encoded time">
+          <div className="dash-rows">
+            <Row label="Hex">{hexTime}</Row>
+            <BinaryClockRow label="Hours" value={time.getHours()} bits={5} />
+            <BinaryClockRow label="Minutes" value={time.getMinutes()} />
+            <BinaryClockRow label="Seconds" value={time.getSeconds()} />
           </div>
-        </div>
+        </Section>
 
-        <div className="grid grid-cols-2 gap-2 text-[11px]">
-          <div className="rounded-xl border border-white/10 bg-black/35 p-2 space-y-1">
-            <div className="text-[10px] uppercase tracking-wide text-white/50">Astronomy</div>
-            <div className="flex items-center justify-between text-white/80">
-              <span className="flex items-center gap-1">
-                <Sunrise size={12} /> Sunrise
-              </span>
-              <span className="font-mono">{sun.sunrise}</span>
-            </div>
-            <div className="flex items-center justify-between text-white/80">
-              <span className="flex items-center gap-1">
-                <Sunset size={12} /> Sunset
-              </span>
-              <span className="font-mono">{sun.sunset}</span>
-            </div>
-            <div className="flex items-center justify-between text-white/80">
-              <span className="flex items-center gap-1">
-                <Moon size={12} /> Moon
-              </span>
-              <span>{getMoonPhase(time)}</span>
-            </div>
-            <div className="flex items-center justify-between text-white/80">
-              <span className="flex items-center gap-1">
-                <SeasonIcon size={12} /> Season
-              </span>
-              <span>{season.name}</span>
-            </div>
-          </div>
-
-          <div className="rounded-xl border border-white/10 bg-black/35 p-2 space-y-1">
-            <div className="text-[10px] uppercase tracking-wide text-white/50">System Signals</div>
-            <div className="flex items-center justify-between text-white/80">
-              <span className="flex items-center gap-1">
-                <DeviceIcon size={12} /> Device
-              </span>
-              <span>{device.text}</span>
-            </div>
-            <div className="flex items-center justify-between text-white/80">
-              <span className="flex items-center gap-1">
-                <BrowserIcon size={12} /> Browser
-              </span>
-              <span>{browser.text}</span>
-            </div>
-            <div className="flex items-center justify-between text-white/80">
-              <span className="flex items-center gap-1">
-                <Battery size={12} /> Power
-              </span>
-              <span>{getBatteryInfo()}</span>
-            </div>
-            <div className="flex items-center justify-between text-white/80">
-              <span className="flex items-center gap-1">
-                {networkStatus === "online" ? <Wifi size={12} /> : <WifiOff size={12} />} Network
-              </span>
-              <span className={networkStatus === "online" ? "text-emerald-300" : "text-red-300"}>
-                {networkStatus.toUpperCase()} • {getConnectionType().toUpperCase()}
-              </span>
-            </div>
-          </div>
-        </div>
-
-        <div className="rounded-xl border border-white/10 bg-black/35 p-2 grid grid-cols-3 gap-2 text-[10px]">
-          <div className="flex items-center gap-1.5 text-emerald-300">
-            <Activity size={12} /> API Online
-          </div>
-          <div className="flex items-center gap-1.5 text-cyan-300">
-            <Zap size={12} /> WS Connected
-          </div>
-          <div className="flex items-center gap-1.5 text-white/80 justify-end">
-            <Clock size={12} /> Uptime {formatUptime(uptime)}
-          </div>
+        <div className="border-t border-white/[0.06] pt-3">
+          <p className="dashboard-meta tabular-nums">
+            <span>API online</span>
+            <span>WS connected</span>
+            <span>Uptime {formatUptime(uptime)}</span>
+          </p>
         </div>
       </div>
     </Widget>

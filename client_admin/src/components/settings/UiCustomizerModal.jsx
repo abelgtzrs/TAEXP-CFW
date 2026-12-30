@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
-import { X, Save, Eye, Sparkles, Palette } from "lucide-react";
+import { Check, Lock, X, Save, Eye, Sparkles, Palette } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import api from "../../services/api";
 import { listPersonas, updatePersona } from "../../services/personaService";
+import { emitToast } from "../../utils/toastBus";
+import { STANDARD_ISSUE_DEFAULT } from "../../constants/standardTheme";
 
 const ColorInput = ({ label, value, onChange }) => (
   <label className="flex items-center gap-2 text-xs">
@@ -23,16 +25,35 @@ const ColorInput = ({ label, value, onChange }) => (
   </label>
 );
 
+const ThemeOption = ({ name, color, isActive, isLocked, onSelect }) => (
+  <button type="button" onClick={onSelect} aria-pressed={isActive} className="sidebar-menu-item">
+    <span className="sidebar-menu-swatch" style={{ background: color || "var(--color-primary)" }} aria-hidden="true" />
+    <span className="min-w-0 flex-1 truncate">{name}</span>
+    {isLocked ? (
+      <Lock size={13} className="shrink-0" aria-hidden="true" />
+    ) : (
+      isActive && <Check size={14} className="shrink-0 text-text-main" aria-hidden="true" />
+    )}
+  </button>
+);
+
 const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
 
 const UiCustomizerModal = ({ open, onClose, settings, onChange, anchorLeft = 0, anchorBottom = 8 }) => {
   const { user, setUser } = useAuth();
   const [local, setLocal] = useState(settings);
   const [personas, setPersonas] = useState([]);
+  // The full list is admin-only; everyone else picks from the themes they have unlocked.
+  const themes = personas.length ? personas : user?.unlockedAbelPersonas;
+  const unlockedIds = new Set((user?.unlockedAbelPersonas || []).map((p) => p._id || p));
+  const unlockedThemes = (themes || []).filter((p) => unlockedIds.has(p._id));
+  const lockedThemes = (themes || []).filter((p) => !unlockedIds.has(p._id));
   const activePersonaId = user?.activeAbelPersona?._id || null;
   const [selectedId, setSelectedId] = useState(activePersonaId || "__standard__");
+  // A locked theme an admin has opened to edit its colors; the applied theme stays selected.
+  const [lockedId, setLockedId] = useState(null);
   const [editing, setEditing] = useState(null);
-  const [tab, setTab] = useState("glass");
+  const [tab, setTab] = useState("persona");
 
   useEffect(() => {
     setLocal(settings);
@@ -58,6 +79,11 @@ const UiCustomizerModal = ({ open, onClose, settings, onChange, anchorLeft = 0, 
   }, [activePersonaId]);
 
   useEffect(() => {
+    if (lockedId) {
+      const locked = themes?.find((x) => x._id === lockedId);
+      setEditing(locked ? JSON.parse(JSON.stringify(locked)) : null);
+      return;
+    }
     if (selectedId === "__standard__") {
       const DEFAULT_THEME = {
         _id: "__standard__",
@@ -92,9 +118,9 @@ const UiCustomizerModal = ({ open, onClose, settings, onChange, anchorLeft = 0, 
       setEditing(JSON.parse(JSON.stringify(GENESIS_THEME)));
       return;
     }
-    const p = personas.find((x) => x._id === selectedId) || null;
+    const p = themes?.find((x) => x._id === selectedId) || null;
     setEditing(p ? JSON.parse(JSON.stringify(p)) : null);
-  }, [selectedId, personas]);
+  }, [selectedId, lockedId, themes]);
 
   const handleUpdate = (patch) => {
     const next = { ...local, ...patch };
@@ -125,6 +151,7 @@ const UiCustomizerModal = ({ open, onClose, settings, onChange, anchorLeft = 0, 
   }, [editing, user?.activeAbelPersona]);
 
   const handleSelectPersona = async (id) => {
+    setLockedId(null);
     setSelectedId(id);
     try {
       if (id === "__genesis__") {
@@ -137,7 +164,7 @@ const UiCustomizerModal = ({ open, onClose, settings, onChange, anchorLeft = 0, 
       const response = await api.put("/users/me/profile/active-persona", { personaId });
       setUser(response.data.data);
     } catch (e) {
-      console.error("Failed to set active persona", e);
+      emitToast({ title: "Theme not changed", message: e?.response?.data?.message || "Please try again." });
     }
   };
 
@@ -187,19 +214,19 @@ const UiCustomizerModal = ({ open, onClose, settings, onChange, anchorLeft = 0, 
           <div className="flex items-center gap-2 text-[12px]">
             <button
               className={`inline-flex items-center gap-1 px-2 py-1 rounded border ${
+                tab === "persona" ? "bg-primary/20 border-primary/40 text-white" : "border-white/10 text-text-secondary"
+              }`}
+              onClick={() => setTab("persona")}
+            >
+              <Palette className="w-3.5 h-3.5" /> Theme
+            </button>
+            <button
+              className={`inline-flex items-center gap-1 px-2 py-1 rounded border ${
                 tab === "glass" ? "bg-primary/20 border-primary/40 text-white" : "border-white/10 text-text-secondary"
               }`}
               onClick={() => setTab("glass")}
             >
               <Eye className="w-3.5 h-3.5" /> Glass
-            </button>
-            <button
-              className={`inline-flex items-center gap-1 px-2 py-1 rounded border ${
-                tab === "persona" ? "bg-primary/20 border-primary/40 text-white" : "border-white/10 text-text-secondary"
-              }`}
-              onClick={() => setTab("persona")}
-            >
-              <Palette className="w-3.5 h-3.5" /> Archetype
             </button>
           </div>
         </div>
@@ -255,26 +282,59 @@ const UiCustomizerModal = ({ open, onClose, settings, onChange, anchorLeft = 0, 
               className="rounded-lg border p-3 flex flex-col min-h-0"
               style={{ borderColor: "var(--color-primary)" }}
             >
-              <h3 className="font-semibold text-text-main mb-2 text-sm">Archetype Theme</h3>
-              <div className="mb-3 flex items-center gap-2">
-                <label className="text-xs text-text-secondary w-28">Active Archetype</label>
-                <select
-                  className="flex-1 rounded border px-2 py-1 text-xs"
-                  style={{ background: "var(--color-background)", borderColor: "var(--color-primary)" }}
-                  value={selectedId}
-                  onChange={(e) => handleSelectPersona(e.target.value)}
-                >
-                  <option value="__standard__">Standard Issue (default)</option>
-                  <option value="__genesis__">Genesis (Login Aesthetic)</option>
-                  {personas.map((p) => (
-                    <option key={p._id} value={p._id}>
-                      {p.name}
-                    </option>
+              <h3 className="font-semibold text-text-main mb-2 text-sm">Theme</h3>
+              <div className="sidebar-menu-themes mb-3">
+                <div role="group" aria-labelledby="themes-unlocked">
+                  <p id="themes-unlocked" className="px-2.5 pb-1 text-[11px] font-medium text-text-secondary">
+                    Unlocked
+                  </p>
+                  <ThemeOption
+                    name={STANDARD_ISSUE_DEFAULT.name}
+                    color={STANDARD_ISSUE_DEFAULT.colors.primary}
+                    isActive={selectedId === "__standard__"}
+                    onSelect={() => handleSelectPersona("__standard__")}
+                  />
+                  <ThemeOption
+                    name="Genesis (Login Aesthetic)"
+                    color="#22c55e"
+                    isActive={selectedId === "__genesis__"}
+                    onSelect={() => handleSelectPersona("__genesis__")}
+                  />
+                  {unlockedThemes.map((p) => (
+                    <ThemeOption
+                      key={p._id}
+                      name={p.name}
+                      color={p.colors?.primary}
+                      isActive={selectedId === p._id}
+                      onSelect={() => handleSelectPersona(p._id)}
+                    />
                   ))}
-                </select>
+                </div>
+                {lockedThemes.length > 0 && (
+                  <div role="group" aria-labelledby="themes-locked" className="mt-2 border-t border-white/10 pt-2">
+                    <p id="themes-locked" className="px-2.5 pb-1 text-[11px] font-medium text-text-secondary">
+                      Locked
+                    </p>
+                    {lockedThemes.map((p) => (
+                      <ThemeOption
+                        key={p._id}
+                        name={p.name}
+                        color={p.colors?.primary}
+                        isActive={lockedId === p._id}
+                        isLocked
+                        onSelect={() => setLockedId(p._id)}
+                      />
+                    ))}
+                  </div>
+                )}
               </div>
+              {lockedId && editing && (
+                <p className="mb-3 text-[11px] text-text-secondary">
+                  {editing.name} is locked. You can edit its colors, but not use it yet.
+                </p>
+              )}
 
-              {!editing ? (
+              {user?.role !== "admin" ? null : !editing ? (
                 <div className="text-[11px] text-text-secondary">Select an Archetype to edit its colors.</div>
               ) : (
                 <div className="space-y-3 overflow-auto pr-1">

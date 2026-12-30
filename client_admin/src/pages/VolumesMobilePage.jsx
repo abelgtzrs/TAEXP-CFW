@@ -453,7 +453,7 @@ const VolumesMobilePage = () => {
               initial={{ y: 40 }}
               animate={{ y: 0 }}
               exit={{ y: 40 }}
-              className="flex h-[92dvh] w-full flex-col overflow-hidden rounded-t-3xl border-t border-white/10 bg-surface shadow-2xl"
+              className="flex h-[92%] w-full flex-col overflow-hidden rounded-t-3xl border-t border-white/10 bg-surface shadow-2xl"
               onClick={(event) => event.stopPropagation()}
             >
               <div className="mx-auto mt-2 h-1 w-10 rounded-full bg-white/20" />

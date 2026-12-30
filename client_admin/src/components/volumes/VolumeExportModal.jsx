@@ -44,7 +44,7 @@ const VolumeExportModal = ({ volumes, onClose, onNotice }) => {
         initial={{ opacity: 0, y: 24, scale: 0.98 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         exit={{ opacity: 0, y: 16 }}
-        className="flex h-[92dvh] w-full max-w-5xl flex-col overflow-hidden rounded-t-2xl border border-white/10 bg-surface shadow-2xl md:h-auto md:max-h-[88dvh] md:rounded-2xl"
+        className="flex h-[92%] w-full max-w-5xl flex-col overflow-hidden rounded-t-2xl border border-white/10 bg-surface shadow-2xl md:h-auto md:max-h-[88dvh] md:rounded-2xl"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3 border-b border-white/10 px-4 py-4 sm:px-5">

@@ -18,6 +18,7 @@ import {
   Disc3,
   ListMusic,
   ExternalLink,
+  KeyRound,
 } from "lucide-react";
 
 const DOW_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -105,7 +106,7 @@ const DetailPanel = ({ panel, onClose, formatDate, formatDuration }) => {
       {/* Drawer */}
       <div
         className={`fixed top-0 right-0 z-50 w-full max-w-[480px] flex flex-col bg-[#0d0d16] border-l border-white/10 shadow-2xl transition-transform duration-300 ease-out ${visible ? "translate-x-0" : "translate-x-full"}`}
-        style={{ bottom: "var(--bottom-nav-height)" }}
+        style={{ bottom: 0 }}
       >
         {/* Header */}
         <div className="flex items-center gap-2 px-5 py-4 border-b border-white/8 shrink-0">
@@ -245,7 +246,7 @@ const FullListPanel = ({ panel, onClose, onOpenDetail }) => {
       />
       <div
         className={`fixed top-0 right-0 z-50 w-full max-w-[480px] flex flex-col bg-[#0d0d16] border-l border-white/10 shadow-2xl transition-transform duration-300 ease-out ${visible ? "translate-x-0" : "translate-x-full"}`}
-        style={{ bottom: "var(--bottom-nav-height)" }}
+        style={{ bottom: 0 }}
       >
         {/* Header */}
         <div className="flex items-center gap-2 px-5 py-4 border-b border-white/8 shrink-0">
@@ -314,6 +315,7 @@ const SpotifyStatsPage = () => {
   const [pagination, setPagination] = useState({ currentPage: 1, totalPages: 1, totalTracks: 0, limit: 100 });
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
+  const [reconnecting, setReconnecting] = useState(false);
   const [autoSync, setAutoSync] = useState(true);
   const [lastSyncTime, setLastSyncTime] = useState(null);
   const [error, setError] = useState(null);
@@ -402,6 +404,19 @@ const SpotifyStatsPage = () => {
     }
   };
 
+  // The server renews access tokens itself; signing in again also fixes an expired or revoked login.
+  const handleRefreshSession = async () => {
+    setReconnecting(true);
+    setError(null);
+    try {
+      const res = await api.get("/spotify/login");
+      window.location.href = res.data.url;
+    } catch (err) {
+      setError(err?.response?.data?.message || "Failed to refresh the Spotify session.");
+      setReconnecting(false);
+    }
+  };
+
   const handlePageChange = (newPage) => {
     if (newPage >= 1 && newPage <= pagination.totalPages) {
       fetchTracks(newPage);
@@ -468,9 +483,9 @@ const SpotifyStatsPage = () => {
       <DetailPanel panel={panel} onClose={closePanel} formatDate={formatDate} formatDuration={formatDuration} />
       <FullListPanel panel={listPanel} onClose={closeFullList} onOpenDetail={openDetail} />
       {/* Header with Sync Button */}
-      <div className="flex justify-between items-center">
+      <div className="flex flex-wrap justify-between items-center gap-3">
         <h1 className="text-2xl font-bold text-white">Spotify Statistics</h1>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           {/* Auto-sync toggle */}
           <div className="flex items-center gap-2">
             <button
@@ -488,6 +503,16 @@ const SpotifyStatsPage = () => {
               <span className="text-xs text-text-secondary">Last: {lastSyncTime.toLocaleTimeString()}</span>
             )}
           </div>
+
+          <button
+            onClick={handleRefreshSession}
+            disabled={reconnecting}
+            title="Sign in to Spotify again to renew the connection"
+            className="flex items-center gap-2 px-4 py-2 border border-white/10 bg-white/5 hover:bg-white/10 disabled:opacity-50 text-white rounded-lg transition-colors"
+          >
+            <KeyRound size={16} />
+            {reconnecting ? "Opening Spotify..." : "Refresh session"}
+          </button>
 
           {/* Manual sync button */}
           <button

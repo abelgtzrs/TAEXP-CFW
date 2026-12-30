@@ -362,6 +362,20 @@ exports.getCurrentlyPlaying = async (req, res) => {
   }
 };
 
+// Spotify lists artwork largest first; the second (300px) suits both the sidebar and the widget.
+const getAlbumArtUrl = (album) => album?.images?.[1]?.url || album?.images?.[0]?.url || "";
+
+// Fill in artwork for a track logged before artwork was saved. Never fails the caller.
+const backfillAlbumArt = async (user, track) => {
+  try {
+    const { data } = await makeSpotifyRequest(user, `https://api.spotify.com/v1/tracks/${track.trackId}`);
+    track.albumArtUrl = getAlbumArtUrl(data.album);
+    await SpotifyLog.updateMany({ user: user._id, trackId: track.trackId }, { albumArtUrl: track.albumArtUrl });
+  } catch (error) {
+    logSpotifyError("Album art lookup failed", error);
+  }
+};
+
 // @desc    Get recently played tracks from database with pagination
 // @route   GET /api/spotify/recently-played
 exports.getRecentlyPlayed = async (req, res) => {
@@ -376,6 +390,9 @@ exports.getRecentlyPlayed = async (req, res) => {
     const skip = (page - 1) * limit;
 
     const tracks = await SpotifyLog.find({ user: user._id }).sort({ playedAt: -1 }).skip(skip).limit(limit).lean();
+
+    // Only the "last played" displays (limit=1) show artwork, so don't look it up for whole pages.
+    if (limit === 1 && tracks[0] && tracks[0].albumArtUrl === undefined) await backfillAlbumArt(user, tracks[0]);
 
     const totalTracks = await SpotifyLog.countDocuments({ user: user._id });
     const totalPages = Math.ceil(totalTracks / limit);
@@ -431,6 +448,7 @@ const syncRecentTracksForUser = async (userId) => {
     trackName: item.track.name,
     artistName: item.track.artists.map((a) => a.name).join(", "),
     albumName: item.track.album.name,
+    albumArtUrl: getAlbumArtUrl(item.track.album),
     playedAt: new Date(item.played_at),
     durationMs: item.track.duration_ms,
   }));

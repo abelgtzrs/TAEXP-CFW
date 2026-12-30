@@ -34,7 +34,7 @@ export default function Sheet({ open, onClose, title, children }) {
     <MotionConfig reducedMotion="user">
       <AnimatePresence>
         {open && (
-          <div className="fixed inset-0 z-[65] flex items-end justify-center sm:items-center sm:p-6">
+          <div className="fixed inset-x-0 top-0 bottom-[var(--bottom-nav-height,0px)] z-[65] flex items-end justify-center sm:items-center sm:p-6">
             <motion.div
               className="absolute inset-0 bg-black/60 backdrop-blur-[2px]"
               initial={{ opacity: 0 }}
@@ -48,7 +48,7 @@ export default function Sheet({ open, onClose, title, children }) {
               aria-modal="true"
               aria-label={title}
               tabIndex={-1}
-              className="relative flex max-h-[92dvh] w-full flex-col rounded-t-2xl border border-white/10 bg-surface shadow-2xl outline-none sm:max-w-md sm:rounded-2xl"
+              className="relative flex max-h-[92%] w-full flex-col rounded-t-2xl border border-white/10 bg-surface shadow-2xl outline-none sm:max-w-md sm:rounded-2xl"
               initial={phone ? { y: "100%" } : { opacity: 0, y: 12, scale: 0.98 }}
               animate={phone ? { y: 0 } : { opacity: 1, y: 0, scale: 1 }}
               exit={phone ? { y: "100%" } : { opacity: 0, y: 12, scale: 0.98 }}

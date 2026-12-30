@@ -79,7 +79,8 @@ const PersonaWidget = () => {
       ref={dropdownRef}
       className="fixed bg-surface border-2 border-gray-700 rounded-lg shadow-lg z-[9999] max-h-60 overflow-y-auto"
       style={{
-        top: dropdownPosition.top,
+        // Keep the 15rem menu above the bottom nav
+        top: `min(${dropdownPosition.top}px, calc(100dvh - var(--bottom-nav-height, 0px) - 15.5rem))`,
         left: dropdownPosition.left,
         width: dropdownPosition.width,
       }}

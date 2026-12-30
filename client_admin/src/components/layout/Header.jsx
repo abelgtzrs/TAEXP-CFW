@@ -1,9 +1,6 @@
 import {
   CalendarDays,
   Search,
-  Flame,
-  User,
-  LogOut,
   FileText,
   Save,
   History,
@@ -13,19 +10,15 @@ import {
   Hash,
   Check,
   X,
-  ChevronRight,
 } from "lucide-react";
 import { useState, useRef, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { useAuth } from "../../context/AuthContext";
 import api from "../../services/api";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import ClockWidget from "../dashboard/ClockWidget";
 import CalendarWidget from "../dashboard/CalendarWidget";
-import SpotifyWidget from "../dashboard/SpotifyWidget";
 import PokemonPopover from "./components/PokemonPopover";
-import StreakHeaderFigure from "../dashboard/StreakHeaderFigure";
-import { getStreakStatus, STREAK_EVENT, tickStreak } from "../../services/streakService";
 import {
   listDates,
   getHistory,
@@ -34,16 +27,15 @@ import {
   deleteVersion,
   formatDate,
 } from "../../services/dailyDraftsService";
-import { getAvatarUrl } from "../../utils/avatar";
 
 const Header = ({ forcedHeight }) => {
-  const { user, logout, setUser } = useAuth();
-  const [personaDropdownOpen, setPersonaDropdownOpen] = useState(false);
-  const [themeMenuOpen, setThemeMenuOpen] = useState(false);
-  const personaButtonRef = useRef(null);
+  const { user } = useAuth();
   const [calendarOpen, setCalendarOpen] = useState(false);
   const calendarHoverTimer = useRef(null);
   const [dailyOpen, setDailyOpen] = useState(false);
+  const { pathname } = useLocation();
+  // The bottom nav stays usable behind the drafts dialog, so close it on navigation.
+  useEffect(() => setDailyOpen(false), [pathname]);
   const [headerCalendarOpen, setHeaderCalendarOpen] = useState(false);
   const [dailyDateStr, setDailyDateStr] = useState(() => {
     const d = new Date();
@@ -58,22 +50,12 @@ const Header = ({ forcedHeight }) => {
   const [clockPreview, setClockPreview] = useState(() =>
     new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
   );
-  const [nowPlayingTitle, setNowPlayingTitle] = useState("No track");
-  const [spotifyOpen, setSpotifyOpen] = useState(false);
-  const unlockedPersonas = user?.unlockedAbelPersonas || [];
-  const activePersona = user?.activeAbelPersona || null;
-  const activePersonaId = activePersona?._id || null;
   const [goalProgress, setGoalProgress] = useState(0);
   const [goals, setGoals] = useState([]);
   const [goalsOpen, setGoalsOpen] = useState(false);
   const goalsHoverTimer = useRef(null);
   const [customIncrement, setCustomIncrement] = useState({ index: null, val: "" });
-  const spotifyHoverTimer = useRef(null);
   const headerCalendarRef = useRef(null);
-  const [streak, setStreak] = useState({});
-  const [streakOpen, setStreakOpen] = useState(false);
-  const [streakTicking, setStreakTicking] = useState(false);
-  const streakRef = useRef(null);
 
   // Construct the base URL for the server to correctly resolve image paths
   const serverBaseUrl = (import.meta.env.VITE_API_BASE_URL || "http://localhost:5000/api").split("/api")[0];
@@ -142,67 +124,6 @@ const Header = ({ forcedHeight }) => {
   }, []);
 
   useEffect(() => {
-    if (!user?.spotifyConnected) {
-      setNowPlayingTitle("Spotify not connected");
-      return;
-    }
-
-    let cancelled = false;
-    const fetchNowPlaying = async () => {
-      try {
-        const resp = await api.get("/spotify/currently-playing");
-        const d = resp?.data?.data;
-        const item = d?.item || d?.track;
-        if (item?.name) {
-          if (!cancelled) setNowPlayingTitle(item.name);
-          return;
-        }
-
-        const recent = await api.get("/spotify/recently-played?limit=1");
-        const recentItem = recent?.data?.items?.[0];
-        if (!cancelled) setNowPlayingTitle(recentItem?.trackName || "No recent track");
-      } catch {
-        if (!cancelled) setNowPlayingTitle("Unavailable");
-      }
-    };
-
-    fetchNowPlaying();
-    const interval = window.setInterval(fetchNowPlaying, 20000);
-    return () => {
-      cancelled = true;
-      window.clearInterval(interval);
-    };
-  }, [user?.spotifyConnected]);
-
-  // Login streak: fetch on mount and each time the popover opens; ticks anywhere update it via STREAK_EVENT.
-  useEffect(() => {
-    if (!user) return;
-    getStreakStatus()
-      .then(setStreak)
-      .catch((err) => console.error("Failed to load streak:", err));
-  }, [user?._id, streakOpen]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  useEffect(() => {
-    const onStreak = (e) => setStreak((prev) => ({ ...prev, ...e.detail }));
-    window.addEventListener(STREAK_EVENT, onStreak);
-    return () => window.removeEventListener(STREAK_EVENT, onStreak);
-  }, []);
-
-  useEffect(() => {
-    if (!streakOpen) return;
-    const onDocClick = (e) => {
-      if (streakRef.current && !streakRef.current.contains(e.target)) setStreakOpen(false);
-    };
-    const onKeyDown = (e) => e.key === "Escape" && setStreakOpen(false);
-    document.addEventListener("mousedown", onDocClick);
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("mousedown", onDocClick);
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [streakOpen]);
-
-  useEffect(() => {
     if (!headerCalendarOpen) return;
 
     const onDocClick = (e) => {
@@ -249,28 +170,14 @@ const Header = ({ forcedHeight }) => {
     }
   };
 
-  const handleSelectPersona = async (personaId) => {
-    if (personaId === activePersonaId) {
-      setPersonaDropdownOpen(false);
-      return;
-    }
-    try {
-      const response = await api.put("/users/me/profile/active-persona", { personaId });
-      setUser(response.data.data);
-      setPersonaDropdownOpen(false);
-    } catch (error) {
-      alert("Could not set active Archetype.");
-    }
-  };
-
   // Keep header compact; Pokémon now render inside a popover
   const computedHeight = forcedHeight ? forcedHeight : 48;
   return (
     <header
-      className="relative bg-surface/90 backdrop-blur-xl border-b border-white/[0.07] px-3 py-1.5 flex items-center justify-between sticky top-0 z-40 transition-[height] duration-200 ease-out"
+      className="relative bg-surface/90 backdrop-blur-xl border-b border-white/[0.07] px-3 py-1.5 flex items-center sticky top-0 z-40 transition-[height] duration-200 ease-out"
       style={{ height: computedHeight }}
     >
-      {/* Left Side: Logo/Brand */}
+      {/* Clock */}
       <div className="flex items-center">
         <div
           className="relative mr-2"
@@ -291,11 +198,9 @@ const Header = ({ forcedHeight }) => {
             aria-expanded={calendarOpen}
             onClick={() => setCalendarOpen(true)}
             title="Open clock"
-            className="rounded-xl border border-white/20 bg-black/35 px-2 py-1.5 text-white/80 hover:bg-white/10 hover:text-white transition-all duration-300"
+            className="flex min-h-[30px] items-center rounded-xl border border-white/15 bg-black/25 px-2.5 text-xs font-medium tabular-nums text-text-main hover:bg-white/10 transition-colors"
           >
-            <span className="rounded-md bg-black/40 px-2 py-1 text-xs font-semibold tabular-nums tracking-wide text-primary border border-white/15">
-              {clockPreview}
-            </span>
+            {clockPreview}
           </button>
           {calendarOpen && (
             <div
@@ -313,123 +218,17 @@ const Header = ({ forcedHeight }) => {
                 calendarHoverTimer.current = setTimeout(() => setCalendarOpen(false), 280);
               }}
             >
-              <div className="rounded-xl bg-black/85 backdrop-blur-xl border border-white/15 shadow-2xl p-1 sm:p-2 max-h-[78vh] overflow-auto">
+              <div className="max-h-[78vh] overflow-auto rounded-xl border border-white/10 bg-surface shadow-2xl">
                 <ClockWidget />
               </div>
             </div>
           )}
         </div>
-        <div
-          className="relative hidden sm:block"
-          onMouseEnter={() => {
-            if (spotifyHoverTimer.current) {
-              clearTimeout(spotifyHoverTimer.current);
-              spotifyHoverTimer.current = null;
-            }
-            setSpotifyOpen(true);
-          }}
-          onMouseLeave={() => {
-            spotifyHoverTimer.current = setTimeout(() => setSpotifyOpen(false), 180);
-          }}
-        >
-          <Link
-            to="/spotify-stats"
-            onClick={() => setSpotifyOpen(false)}
-            title="Open Spotify analytics"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-black/25 px-2 py-1.5 max-w-[300px] hover:bg-white/10 transition-all duration-300"
-          >
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0" />
-            <span className="uppercase tracking-[0.16em] text-[10px] text-white/55 shrink-0">Now Playing</span>
-            <span className="truncate text-[10px] text-white/85" title={nowPlayingTitle}>
-              {nowPlayingTitle}
-            </span>
-          </Link>
-          {spotifyOpen && (
-            <div
-              role="dialog"
-              aria-label="Spotify"
-              className="pop-enter absolute left-0 top-full mt-2 z-50 w-[min(94vw,520px)]"
-              onMouseEnter={() => {
-                if (spotifyHoverTimer.current) {
-                  clearTimeout(spotifyHoverTimer.current);
-                  spotifyHoverTimer.current = null;
-                }
-                setSpotifyOpen(true);
-              }}
-              onMouseLeave={() => {
-                spotifyHoverTimer.current = setTimeout(() => setSpotifyOpen(false), 180);
-              }}
-            >
-              <div className="rounded-xl bg-black/85 backdrop-blur-xl border border-white/15 shadow-2xl p-2 max-h-[78vh] overflow-auto">
-                <SpotifyWidget />
-              </div>
-            </div>
-          )}
-        </div>
-        <div className="flex items-center space-x-2">
-          <div className="hidden sm:block">
-            <h1 className="text-white/90 font-bold text-base tracking-tight leading-tight"></h1>
-            <p className="text-white/40 text-[10px] font-medium -mt-0.5"></p>
-          </div>
-        </div>
       </div>
 
-      {/* Center: Global Search Bar (hidden on very small screens) */}
-      <div className="hidden xs:flex justify-center flex-1 mx-3 sm:mx-6">
-        <div className="relative w-full max-w-md">
-          <input
-            type="search"
-            placeholder="Search..."
-            className="w-full bg-black/30 backdrop-blur-sm border border-white/20 text-white/90 placeholder-white/40 rounded-2xl py-2 pl-9 pr-4 focus:ring-2 focus:ring-primary/40 focus:border-primary/40 focus:outline-none transition-all duration-300 hover:bg-black/40 focus:bg-black/40 shadow-inner text-sm"
-          />
-          <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-            <Search size={16} className="text-white/50" />
-          </div>
-        </div>
-      </div>
-
-      {/* Right Side: Action Icons and User Profile */}
-      <div className="flex items-center space-x-2">
-        <div className="relative" ref={streakRef}>
-          <button
-            type="button"
-            aria-haspopup="dialog"
-            aria-expanded={streakOpen}
-            aria-label={`Login streak: ${streak.currentLoginStreak || 0} days`}
-            onClick={() => setStreakOpen((v) => !v)}
-            title="Login streak"
-            className={`flex items-center gap-1 px-2 py-1.5 rounded-xl transition-all duration-300 hover:scale-105 active:scale-95 ${
-              streakOpen ? "bg-primary/20 text-primary hover:bg-primary/30" : "text-white/70 hover:bg-white/10 hover:text-white"
-            }`}
-          >
-            <Flame size={16} className={streak.countedToday === false ? "text-amber-400" : undefined} />
-            <span className="text-xs font-semibold tabular-nums">{streak.currentLoginStreak || 0}</span>
-          </button>
-          {streakOpen && (
-            <div role="dialog" aria-label="Login streak" className="pop-enter header-streak-pop absolute right-0 mt-2 z-50 w-[min(94vw,360px)]">
-              <div className="rounded-xl bg-black/85 backdrop-blur-xl border border-white/15 shadow-2xl p-4">
-                <StreakHeaderFigure
-                  current={streak.currentLoginStreak}
-                  best={streak.longestLoginStreak}
-                  countedToday={streak.countedToday !== false}
-                  loading={streak.currentLoginStreak === undefined}
-                  ticking={streakTicking}
-                  onCount={async () => {
-                    setStreakTicking(true);
-                    try {
-                      await tickStreak(setUser);
-                    } catch (err) {
-                      console.error("Failed to tick streak:", err);
-                    } finally {
-                      setStreakTicking(false);
-                    }
-                  }}
-                />
-              </div>
-            </div>
-          )}
-        </div>
-        <div className="relative" ref={headerCalendarRef}>
+      {/* Actions, beside the clock. Popovers open rightwards, or span the header on phones. */}
+      <div className="flex items-center gap-1">
+        <div className="sm:relative" ref={headerCalendarRef}>
           <button
             type="button"
             aria-haspopup="dialog"
@@ -445,7 +244,7 @@ const Header = ({ forcedHeight }) => {
             <CalendarDays size={16} />
           </button>
           {headerCalendarOpen && (
-            <div role="dialog" aria-label="Calendar" className="pop-enter absolute right-0 mt-2 z-50 w-[min(94vw,520px)]">
+            <div role="dialog" aria-label="Calendar" className="pop-enter absolute inset-x-3 top-full mt-2 z-50 sm:inset-x-auto sm:left-0 sm:w-[520px]">
               <div className="rounded-xl bg-black/85 backdrop-blur-xl border border-white/15 shadow-2xl p-1 sm:p-2 max-h-[78vh] overflow-auto">
                 <CalendarWidget />
               </div>
@@ -471,7 +270,7 @@ const Header = ({ forcedHeight }) => {
           </button>
           {dailyOpen &&
             createPortal(
-              <div className="fixed inset-0 z-[1000] flex items-center justify-center">
+              <div className="fixed inset-x-0 top-0 bottom-[var(--bottom-nav-height,0px)] z-[1000] flex items-center justify-center">
                 {/* Backdrop */}
                 <div className="absolute inset-0 bg-black/60" onClick={() => setDailyOpen(false)} />
                 {/* Modal */}
@@ -635,7 +434,7 @@ const Header = ({ forcedHeight }) => {
 
         {/* Yearly Goals Tracker */}
         <div
-          className="relative"
+          className="sm:relative"
           onMouseEnter={() => {
             if (goalsHoverTimer.current) {
               clearTimeout(goalsHoverTimer.current);
@@ -664,7 +463,7 @@ const Header = ({ forcedHeight }) => {
             <div
               role="dialog"
               aria-label="Yearly Goals"
-              className="pop-enter absolute right-0 mt-2 z-50 w-[300px]"
+              className="pop-enter absolute inset-x-3 top-full mt-2 z-50 sm:inset-x-auto sm:left-0 sm:w-[300px]"
               onMouseEnter={() => {
                 if (goalsHoverTimer.current) {
                   clearTimeout(goalsHoverTimer.current);
@@ -790,112 +589,17 @@ const Header = ({ forcedHeight }) => {
             </div>
           )}
         </div>
-
-        <div className="h-6 w-px bg-white/15"></div>
-        <div
-          className="relative group"
-          onMouseEnter={() => setPersonaDropdownOpen(true)}
-          onMouseLeave={() => {
-            setPersonaDropdownOpen(false);
-            setThemeMenuOpen(false);
-          }}
-        >
-          <button
-            ref={personaButtonRef}
-            className="flex items-center space-x-2 px-2 py-1 rounded-xl text-white/70 hover:text-white hover:bg-white/10 transition-all duration-300"
-          >
-            <div className="relative w-8 h-8 sm:w-9 sm:h-9">
-              <img
-                src={
-                  getAvatarUrl(user)
-                }
-                alt="User Avatar"
-                className="w-full h-full rounded-full object-cover border border-primary/40 shadow-md shadow-primary/20 ring-1 ring-primary/10"
-                style={{ filter: "drop-shadow(0 0 4px rgba(45, 212, 191, 0.25))" }}
-              />
-            </div>
-            <div className="hidden md:block text-left leading-tight">
-              <span className="text-xs font-medium block -mb-0.5">{user?.username || "User"}</span>
-              <span className="text-[10px] text-white/40">Admin</span>
-            </div>
-          </button>
-          <div
-            className={`absolute right-0 mt-2 w-56 bg-black/80 backdrop-blur-xl border border-white/20 rounded-2xl shadow-2xl shadow-black/50 z-50 transition-all duration-300 ${
-              personaDropdownOpen ? "opacity-100 visible" : "opacity-0 invisible"
-            }`}
-          >
-            <div className="py-2">
-              <div className="relative border-b border-white/10 pb-2 mb-2">
-                <button
-                  type="button"
-                  onClick={() => setThemeMenuOpen((v) => !v)}
-                  onMouseEnter={() => setThemeMenuOpen(true)}
-                  className="w-full flex items-center justify-between px-4 py-3 text-sm text-white/80 hover:bg-white/10 hover:text-white transition-all duration-200"
-                >
-                  <span className="font-semibold">Theme</span>
-                  <ChevronRight
-                    size={16}
-                    className={`transition-transform duration-200 ${themeMenuOpen ? "rotate-90" : ""}`}
-                  />
-                </button>
-
-                <div
-                  className={`absolute right-full top-0 w-56 bg-black/90 backdrop-blur-xl border border-white/20 rounded-2xl shadow-2xl shadow-black/60 overflow-hidden z-[60] transition-all duration-200 ${
-                    themeMenuOpen ? "opacity-100 visible" : "opacity-0 invisible"
-                  }`}
-                  onMouseEnter={() => setThemeMenuOpen(true)}
-                  onMouseLeave={() => setThemeMenuOpen(false)}
-                >
-                  <div className="px-4 py-2 text-xs text-white/60 font-semibold border-b border-white/10">
-                    Choose Theme
-                  </div>
-                  <button
-                    onClick={() => handleSelectPersona(null)}
-                    className={`w-full px-4 py-2 text-left hover:bg-gray-700 transition-all duration-200 border-b border-gray-700 last:border-b-0 ${
-                      !activePersonaId ? "bg-primary/20" : ""
-                    }`}
-                  >
-                    <span className="text-sm font-bold text-text-main">Standard Issue</span>
-                    {!activePersonaId && <span className="text-primary text-xs ml-2">●</span>}
-                  </button>
-                  {unlockedPersonas.map((persona) => {
-                    const isActive = activePersonaId === persona._id;
-                    return (
-                      <button
-                        key={persona._id}
-                        onClick={() => handleSelectPersona(persona._id)}
-                        className={`w-full px-4 py-2 text-left hover:bg-gray-700 transition-all duration-200 border-b border-gray-700 last:border-b-0 ${
-                          isActive ? "bg-opacity-20" : ""
-                        }`}
-                        style={{ backgroundColor: isActive ? `${persona.colors?.primary}20` : "" }}
-                      >
-                        <span className="text-sm font-bold text-text-main">{persona.name}</span>
-                        {isActive && (
-                          <span className="text-xs ml-2" style={{ color: persona.colors?.primary || "#2DD4BF" }}>
-                            ●
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-              <Link
-                to="/profile"
-                className="flex items-center w-full text-left px-4 py-3 text-sm text-white/80 hover:bg-white/10 hover:text-white transition-all duration-200"
-              >
-                <User size={16} className="mr-3 text-primary/80" />
-                Profile Settings
-              </Link>
-              <div className="mx-4 my-2 h-px bg-white/10"></div>
-              <button
-                onClick={logout}
-                className="w-full flex items-center px-4 py-3 text-sm text-red-400/80 hover:bg-red-500/10 hover:text-red-400 transition-all duration-200"
-              >
-                <LogOut size={16} className="mr-3" />
-                Sign Out
-              </button>
-            </div>
+      </div>
+      {/* Global Search Bar (hidden on very small screens) */}
+      <div className="hidden xs:flex flex-1 mx-3">
+        <div className="relative w-full max-w-md">
+          <input
+            type="search"
+            placeholder="Search..."
+            className="w-full bg-black/30 backdrop-blur-sm border border-white/20 text-white/90 placeholder-white/40 rounded-2xl py-2 pl-9 pr-4 focus:ring-2 focus:ring-primary/40 focus:border-primary/40 focus:outline-none transition-all duration-300 hover:bg-black/40 focus:bg-black/40 shadow-inner text-sm"
+          />
+          <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+            <Search size={16} className="text-white/50" />
           </div>
         </div>
       </div>

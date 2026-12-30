@@ -493,7 +493,7 @@ const VolumeMobileForm = ({ formData, onFormChange, onSubmit, loading, submitBut
         style={{
           left: "var(--left-sidebar-width, 0px)",
           right: "var(--right-sidebar-width, 0px)",
-          bottom: "var(--bottom-nav-height, 0px)",
+          bottom: 0,
         }}
       >
         <select

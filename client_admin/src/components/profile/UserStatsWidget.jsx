@@ -1088,7 +1088,7 @@ const UserStatsWidget = ({ stats = {} }) => {
     const height = 320;
     const padding = 16;
     const viewportWidth = typeof window === "undefined" ? width + padding * 2 : window.innerWidth;
-    const viewportHeight = typeof window === "undefined" ? height + padding * 2 : window.innerHeight;
+    const viewportHeight = typeof window === "undefined" ? height + padding * 2 : window.innerHeight - 57; // 57px bottom nav
     const x = clamp(rect.left + rect.width / 2, padding + width / 2, viewportWidth - padding - width / 2);
     const below = rect.bottom + 10;
     const y = below + height > viewportHeight - padding ? Math.max(padding, rect.top - height - 10) : below;

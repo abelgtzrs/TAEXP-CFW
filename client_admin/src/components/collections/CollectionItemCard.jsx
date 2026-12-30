@@ -1,6 +1,7 @@
 import { CheckCircle, PlusCircle, Swords, Shield, Star, Zap } from "lucide-react";
 import { useState } from "react";
 import { createPortal } from "react-dom";
+import { getAssetUrl } from "../../services/api";
 import { advancePokemonSpriteFallback, getPokemonSpriteUrls } from "../../utils/pokemonSprites";
 
 // Function to get rarity text color
@@ -50,7 +51,7 @@ const CollectionItemCard = ({ item, config, onSelect, isDisplayed, isDisplayFull
     config.baseField === "basePokemon"
       ? getPokemonSpriteUrls(baseItem, item.variant, 5, serverBaseUrl)
       : [];
-  const imageUrl = config.baseField === "basePokemon" ? pokemonImageUrls[0] : baseItem.imageUrl;
+  const imageUrl = config.baseField === "basePokemon" ? pokemonImageUrls[0] : getAssetUrl(baseItem.imageUrl);
 
   let buttonDisabled = false;
   let buttonText = "Add to Profile";
@@ -71,7 +72,7 @@ const CollectionItemCard = ({ item, config, onSelect, isDisplayed, isDisplayFull
   const YugiohCardHover = () => {
     if (config.baseField !== "yugiohCardBase" || !isHovered) return null;
     return createPortal(
-      <div className="fixed inset-0 pointer-events-none z-[99999] flex items-center justify-center">
+      <div className="fixed inset-x-0 top-0 bottom-[var(--bottom-nav-height,0px)] pointer-events-none z-[99999] flex items-center justify-center">
         <div className="bg-gray-900/95 border-2 border-yellow-400 rounded-lg p-10 max-w-4xl w-[700px] mx-4 backdrop-blur-sm shadow-2xl">
           {/* Card Image */}
           <div className="w-full h-80 mb-6 flex items-center justify-center bg-black/30 rounded-lg">

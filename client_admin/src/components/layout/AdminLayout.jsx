@@ -5,6 +5,8 @@ import { motion, MotionConfig } from "framer-motion";
 import { useAuth } from "../../context/AuthContext";
 import Header from "./Header";
 import BottomNav from "./BottomNav";
+import SidebarProfile from "./SidebarProfile";
+import SidebarNowPlaying from "./SidebarNowPlaying";
 import UiCustomizerModal from "../settings/UiCustomizerModal";
 import GlobalToastHost from "../ui/GlobalToastHost";
 import { LayoutProvider } from "../../context/LayoutContext";
@@ -375,7 +377,10 @@ const AdminLayout = () => {
 
   return (
     <LayoutProvider>
-      <div className="experience-shell relative h-screen w-screen overflow-hidden bg-background text-text-main text-xs">
+      <div className="experience-shell flex h-dvh w-screen flex-col overflow-hidden bg-background text-text-main text-xs">
+        {/* Everything above the bottom nav. `contain: layout` makes fixed-position children (modals,
+            drawers, pinned bars) size to this area, so nothing can sit behind the nav. */}
+        <div className="relative min-h-0 flex-1 overflow-hidden" style={{ contain: "layout" }}>
         {/* Global toast host for cross-app notifications */}
         <GlobalToastHost />
         {/* Default gradient background (visible when no custom image set) */}
@@ -412,7 +417,7 @@ const AdminLayout = () => {
           className={`experience-sidebar fixed top-0 left-0 z-50 flex flex-col border-r transition-all duration-300 ease-out
             ${isSidebarCollapsed ? "w-14 invisible -translate-x-full lg:visible lg:translate-x-0" : "w-64 lg:w-56 translate-x-0"}
           `}
-          style={{ bottom: "var(--bottom-nav-height)" }}
+          style={{ bottom: 0 }}
         >
           {/* Brand: same height as the header so their bottom borders line up */}
           <div className="sidebar-brand" style={{ height: headerHeight }}>
@@ -434,6 +439,15 @@ const AdminLayout = () => {
               <X size={18} />
             </button>
           </div>
+
+          <SidebarProfile
+            isCollapsed={isSidebarCollapsed}
+            onNavigate={() => isMobile && setIsSidebarCollapsed(true)}
+          />
+          <SidebarNowPlaying
+            isCollapsed={isSidebarCollapsed}
+            onNavigate={() => isMobile && setIsSidebarCollapsed(true)}
+          />
 
           {/* Navigation */}
           <MotionConfig reducedMotion="user">
@@ -651,7 +665,7 @@ const AdminLayout = () => {
             left: effectiveSidebarWidth,
             top: headerHeight,
             right: 0,
-            bottom: "var(--bottom-nav-height)",
+            bottom: 0,
           }}
         >
           <div className="flex-1 overflow-y-auto p-3 sm:p-5 lg:p-7 min-h-0">
@@ -661,19 +675,19 @@ const AdminLayout = () => {
           </div>
         </main>
 
-        {/* Mobile Bottom Navigation */}
-        <MotionConfig reducedMotion="user">
-          <BottomNav onMenuClick={toggleSidebar} />
-        </MotionConfig>
-
         {/* Mobile Sidebar Overlay - Close when clicking outside */}
         {!isSidebarCollapsed && isMobile && (
           <div
             className="fixed inset-0 bg-black/50 z-40 lg:hidden"
-            style={{ bottom: "64px" }}
             onClick={() => setIsSidebarCollapsed(true)}
           />
         )}
+        </div>
+
+        {/* Bottom navigation, in its own row below the page */}
+        <MotionConfig reducedMotion="user">
+          <BottomNav onMenuClick={toggleSidebar} />
+        </MotionConfig>
       </div>
     </LayoutProvider>
   );

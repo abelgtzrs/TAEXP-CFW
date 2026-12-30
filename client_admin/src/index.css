@@ -470,6 +470,225 @@
   font-weight: 600;
   letter-spacing: -0.01em;
 }
+/* Profile block. In the rail the 40px avatar centres on the same axis as the icons (4px + 4px inset). */
+.sidebar-profile {
+  --avatar: 64px;
+  display: flex;
+  align-items: center;
+  position: relative;
+  z-index: 10;
+  flex: none;
+  padding: 8px 4px 4px;
+}
+.sidebar-profile.is-rail { flex-direction: column; }
+.sidebar-profile-trigger {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  padding: 4px;
+  border-radius: 10px;
+  text-align: left;
+  transition: background-color 140ms;
+}
+.sidebar-profile-trigger:hover { background: rgba(255, 255, 255, 0.05); }
+.experience-shell .sidebar-profile-trigger:focus-visible { outline-offset: -2px; }
+.sidebar-avatar { position: relative; flex: none; width: var(--avatar); height: var(--avatar); }
+.sidebar-avatar svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+.sidebar-avatar circle { fill: none; stroke: rgba(255, 255, 255, 0.12); stroke-width: 1.5; }
+.sidebar-avatar .is-xp {
+  stroke: var(--color-primary);
+  stroke-linecap: round;
+  transition: stroke-dasharray 600ms var(--ease-out-premium);
+}
+.sidebar-avatar img {
+  position: absolute;
+  inset: 4px;
+  width: calc(100% - 8px);
+  height: calc(100% - 8px);
+  border-radius: 50%;
+  object-fit: cover;
+}
+.sidebar-profile-text {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 0 6px 0 10px;
+  overflow: hidden;
+  transition: opacity 200ms;
+}
+.sidebar-profile-text.is-collapsed { flex: 0 0 0; padding: 0; opacity: 0; }
+.sidebar-profile-name, .sidebar-profile-meta { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sidebar-profile-name { color: var(--color-text-main); font-size: 14px; font-weight: 600; line-height: 20px; letter-spacing: -0.01em; }
+.sidebar-profile-meta { color: var(--color-text-secondary); font-size: 12px; line-height: 16px; font-variant-numeric: tabular-nums; }
+/* Now playing. The vinyl centres under the avatar and the text shares its left edge. */
+.sidebar-now-playing {
+  --art: 44px;
+  position: relative;
+  z-index: 5; /* under the profile menu, over the nav */
+  flex: none;
+  padding: 0 4px 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+.sidebar-now-playing-link {
+  display: flex;
+  align-items: center;
+  padding: 4px 4px 4px 14px;
+  border-radius: 10px;
+  transition: background-color 140ms;
+}
+.sidebar-now-playing.is-rail .sidebar-now-playing-link { padding-left: 6px; }
+.sidebar-now-playing-link:hover { background: rgba(255, 255, 255, 0.05); }
+.experience-shell .sidebar-now-playing-link:focus-visible { outline-offset: -2px; }
+.sidebar-now-playing-link .sidebar-profile-text:not(.is-collapsed) { padding-left: 20px; }
+.sidebar-now-playing-name {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-text-main);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 18px;
+}
+/* Vinyl: the disc always turns. The sheen sits outside it so the light stays still. */
+.sidebar-vinyl {
+  position: relative;
+  flex: none;
+  width: var(--art);
+  height: var(--art);
+  border-radius: 50%;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+.sidebar-vinyl::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(
+    from 20deg,
+    transparent 0 8%, rgba(255, 255, 255, 0.2) 13%, transparent 18% 58%,
+    rgba(255, 255, 255, 0.14) 63%, transparent 68%
+  );
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+  /* Keep the reflection on the grooves, off the label */
+  mask-image: radial-gradient(circle closest-side, transparent 59%, #000 61%);
+}
+.sidebar-vinyl-disc {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: repeating-radial-gradient(circle closest-side, #0b0b0d 0 1px, #1d1d21 1px 2px);
+  animation: sidebar-vinyl-spin 4s linear infinite;
+}
+.sidebar-vinyl-label {
+  position: relative;
+  width: 60%;
+  height: 60%;
+  overflow: hidden;
+  border-radius: 50%;
+  /* Two-tone so the spin shows without album art */
+  background: linear-gradient(
+    color-mix(in srgb, var(--color-primary) 60%, var(--color-surface)) 50%,
+    color-mix(in srgb, var(--color-primary) 30%, var(--color-surface)) 50%
+  );
+}
+.sidebar-vinyl-label img { width: 100%; height: 100%; object-fit: cover; }
+/* Spindle hole */
+.sidebar-vinyl-label::after {
+  content: "";
+  position: absolute;
+  top: calc(50% - 1.5px);
+  left: calc(50% - 1.5px);
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #0b0b0d;
+}
+@keyframes sidebar-vinyl-spin { to { transform: rotate(360deg); } }
+.sidebar-now-playing-pop {
+  position: absolute;
+  top: 0;
+  left: calc(100% + 8px);
+  width: 340px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+  background: var(--color-surface);
+  box-shadow: 0 16px 40px -12px rgba(0, 0, 0, 0.7);
+}
+/* Login streak, at the end of the profile row (under the avatar in the rail). Its panel anchors to
+   the profile block: below it inside the drawer on phones, beside the sidebar on desktop. */
+.sidebar-streak-trigger {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 44px;
+  height: 52px;
+  padding: 0 4px;
+  border-radius: 10px;
+  color: var(--color-text-secondary);
+  transition: background-color 140ms;
+}
+.sidebar-streak-trigger:hover, .sidebar-streak-trigger[aria-expanded="true"] { background: rgba(255, 255, 255, 0.05); }
+.experience-shell .sidebar-streak-trigger:focus-visible { outline-offset: -2px; }
+.sidebar-streak-count {
+  color: var(--color-text-main);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.sidebar-streak-pop {
+  position: absolute;
+  top: calc(100% - 4px);
+  left: 8px;
+  right: 8px;
+  padding: 14px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+  background: var(--color-surface);
+  box-shadow: 0 16px 40px -12px rgba(0, 0, 0, 0.7);
+}
+.sidebar-menu-themes { max-height: min(40vh, 232px); overflow-y: auto; }
+.sidebar-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 32px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  text-align: left;
+}
+.sidebar-menu-item:hover:not(:disabled) { color: var(--color-text-main); background: rgba(255, 255, 255, 0.05); }
+.sidebar-menu-item[aria-pressed="true"] { color: var(--color-text-main); }
+.sidebar-menu-item:disabled { opacity: 0.6; }
+.experience-shell .sidebar-menu-item:focus-visible { outline-offset: -2px; }
+.sidebar-menu-swatch {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  margin: 0 1.5px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2);
+}
+@media (min-width: 1024px) {
+  .sidebar-profile { --avatar: 56px; }
+  .sidebar-profile.is-rail { --avatar: 40px; }
+  .sidebar-now-playing { --art: 36px; }
+  .sidebar-now-playing-name { font-size: 12px; line-height: 16px; }
+  .sidebar-streak-pop { top: 8px; left: calc(100% + 8px); right: auto; width: 340px; padding: 16px; }
+  .sidebar-profile-name { font-size: 13px; line-height: 18px; }
+  .sidebar-profile-meta { font-size: 11px; }
+}
 .sidebar-nav {
   flex: 1;
   min-height: 0;
@@ -536,7 +755,10 @@
 .sidebar-footer { flex: none; padding: 8px; border-top: 1px solid rgba(255, 255, 255, 0.07); }
 .sidebar-toggle { display: none; }
 @media (min-width: 1024px) { .sidebar-toggle { display: flex; } }
-@media (pointer: coarse) { .sidebar-row { height: 40px; } }
+@media (pointer: coarse) {
+  .sidebar-row { height: 40px; }
+  .sidebar-menu-item { min-height: 40px; }
+}
 .experience-shell :is(a, button, input, select, textarea):focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: 3px;
@@ -697,8 +919,14 @@
 }
 .streak-figure__meta { margin-top: 4px; font-variant-numeric: tabular-nums; }
 .streak-figure__meta .is-risk { color: #fbbf24; }
-/* Inside the header popover the figure needs no divider or fixed width. */
-.header-streak-pop .streak-figure { min-width: 0; padding: 0; border: 0; }
+/* Inside the sidebar panel the figure needs no divider or fixed width. */
+.sidebar-streak-pop .streak-figure { min-width: 0; padding: 0; border: 0; }
+.sidebar-streak-pop :is(.streak-figure__unit, .streak-figure__count, .streak-figure__status) { white-space: nowrap; }
+@media (max-width: 1023px) {
+  .sidebar-streak-pop .streak-figure__top { flex-wrap: wrap; }
+  .sidebar-streak-pop .streak-figure__meta { display: grid; gap: 4px; margin-top: 10px; }
+  .sidebar-streak-pop .streak-figure__meta > span::before { display: none; }
+}
 @media (max-width: 640px) {
   .dashboard-toolbar__end { width: 100%; }
   .streak-figure { flex-basis: 100%; padding: 12px 0 0; border-left: 0; border-top: 1px solid rgba(255, 255, 255, 0.08); }
@@ -851,6 +1079,91 @@
   color: var(--color-text-secondary);
   font-size: 12px;
   text-align: center;
+}
+/* Clock widget: columns collapse by available width, since it renders in a popover and a sidebar */
+.clock-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 20px 24px; }
+.clock-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 6px; }
+/* Snoopy manager */
+.snoopy-panel { padding: 14px; border: 1px solid rgba(255, 255, 255, 0.07); border-radius: 12px; background: var(--color-surface); }
+.snoopy-drop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  padding: 24px 18px;
+  border: 1px dashed rgba(255, 255, 255, 0.18);
+  border-radius: 8px;
+  transition: border-color 140ms, background-color 140ms;
+}
+.snoopy-drop.is-slim { padding-block: 12px; }
+.snoopy-drop.is-over { border-color: var(--color-primary); background: color-mix(in srgb, var(--color-primary) 12%, transparent); }
+.snoopy-field { display: grid; gap: 5px; min-width: 150px; color: var(--color-text-secondary); font-size: 12px; font-weight: 500; }
+.snoopy-queue {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: 14px 20px;
+  max-height: 420px;
+  margin-top: 16px;
+  overflow-y: auto;
+}
+.snoopy-queue-img { flex: none; width: 66px; height: 66px; border-radius: 8px; object-fit: contain; }
+.snoopy-preview { display: grid; place-items: center; height: 168px; }
+.snoopy-preview img { max-width: 100%; max-height: 168px; object-fit: contain; }
+.snoopy-layout { display: grid; gap: 16px; }
+.snoopy-views { display: flex; gap: 4px; min-width: 0; overflow-x: auto; }
+.snoopy-views button {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  max-width: 220px;
+  min-height: 38px;
+  padding: 0 12px;
+  border-radius: 8px;
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  text-align: left;
+  transition: color 140ms, background-color 140ms;
+}
+.snoopy-views button:hover { color: var(--color-text-main); background: rgba(255, 255, 255, 0.04); }
+.snoopy-views button[aria-pressed="true"] { color: var(--color-text-main); background: rgba(255, 255, 255, 0.08); font-weight: 500; }
+.snoopy-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); gap: 18px 14px; }
+.snoopy-tile { position: relative; min-width: 0; }
+.snoopy-tile > button { display: block; width: 100%; border-radius: 10px; text-align: left; }
+.snoopy-tile-art {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  margin-bottom: 8px;
+  overflow: hidden;
+  border-radius: 10px;
+}
+.snoopy-tile-art img { width: 100%; height: 100%; min-height: 0; object-fit: contain; transition: transform 200ms var(--ease-out-premium); }
+.snoopy-tile > button:hover img { transform: scale(1.04); }
+.snoopy-tile.is-selected .snoopy-tile-art { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+/* 40px hit area around a small box */
+.snoopy-tile-check { position: absolute; top: 0; left: 0; display: grid; place-items: center; width: 40px; height: 40px; cursor: pointer; }
+.snoopy-tile-check input { width: 17px; height: 17px; accent-color: var(--color-primary); color-scheme: light; cursor: pointer; }
+.snoopy-bulk {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin-top: 18px;
+  padding: 10px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  background: var(--color-surface);
+  box-shadow: 0 12px 32px -8px rgba(0, 0, 0, 0.7);
+}
+@media (min-width: 1024px) {
+  .snoopy-layout { grid-template-columns: 208px minmax(0, 1fr); gap: 28px; }
+  .snoopy-views { flex-direction: column; overflow: visible; }
+  .snoopy-views button { max-width: none; min-height: 34px; }
 }
 /* Reading Log (BooksPage) controls: 44px touch targets and 16px text on phones (stops iOS focus zoom) */
 .bk-field {

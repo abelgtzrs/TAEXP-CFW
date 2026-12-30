@@ -1,7 +1,7 @@
 import api from "./api";
 import { emitToast } from "../utils/toastBus";
 
-// Fired on window after any streak change, so the header and the dashboard stay in sync.
+// Fired on window after any streak change, so the sidebar and the dashboard stay in sync.
 export const STREAK_EVENT = "streak:updated";
 
 export async function getStreakStatus() {

@@ -30,6 +30,13 @@ const SnoopyArtBaseSchema = new mongoose.Schema(
       default: "common",
       required: true,
     },
+    snoopyCollection: {
+      // null = not in a collection. (Mongoose reserves the name "collection".)
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "SnoopyCollection",
+      default: null,
+      index: true,
+    },
   },
   { timestamps: true }
 );

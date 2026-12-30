@@ -14,6 +14,7 @@ require("./models/User");
 require("./models/PokemonBase");
 require("./models/PokemonVariant");
 require("./models/SnoopyArtBase");
+require("./models/SnoopyCollection");
 require("./models/BadgeBase");
 require("./models/TitleBase");
 require("./models/HabboRareBase");

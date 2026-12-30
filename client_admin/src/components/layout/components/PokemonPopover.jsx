@@ -145,7 +145,7 @@ const PokemonPopover = ({ displayedPokemon = [], serverBaseUrl }) => {
           <div
             role="dialog"
             aria-label="Pokemon Team"
-            className="fixed inset-x-0 top-[calc(env(safe-area-inset-top)+56px)] z-50 px-3 sm:absolute sm:inset-auto sm:right-0 sm:top-full sm:mt-2 sm:px-0"
+            className="fixed inset-x-0 top-[calc(env(safe-area-inset-top)+56px)] z-50 px-3 sm:absolute sm:inset-auto sm:left-0 sm:top-full sm:mt-2 sm:px-0"
             onMouseEnter={() => {
               if (teamHoverTimer.current) {
                 clearTimeout(teamHoverTimer.current);

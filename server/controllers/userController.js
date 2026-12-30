@@ -2,6 +2,7 @@ const User = require("../models/User");
 const PokemonBase = require("../models/PokemonBase");
 const PokemonVariant = require("../models/PokemonVariant");
 const SnoopyArtBase = require("../models/SnoopyArtBase");
+const SnoopyCollection = require("../models/SnoopyCollection");
 const HabboRareBase = require("../models/HabboRareBase");
 const YugiohCardBase = require("../models/YugiohCardBase");
 const BadgeBase = require("../models/BadgeBase");
@@ -575,7 +576,26 @@ const getUserCollection = async (req, res) => {
     const user = await User.findById(userId).populate(config);
     if (!user) return res.status(404).json({ success: false, message: "User not found" });
 
-    res.status(200).json({ success: true, data: user[config.path] });
+    if (config.path !== "snoopyArtCollection") {
+      return res.status(200).json({ success: true, data: user[config.path] });
+    }
+
+    // The gallery groups Snoopys by collection and shows progress, so it needs each collection's size.
+    const [collections, totals] = await Promise.all([
+      SnoopyCollection.find({}).sort({ name: 1 }).lean(),
+      SnoopyArtBase.aggregate([{ $group: { _id: "$snoopyCollection", total: { $sum: 1 } } }]),
+    ]);
+    const totalById = new Map(totals.map((row) => [String(row._id), row.total]));
+    res.status(200).json({
+      success: true,
+      data: user[config.path],
+      collections: collections.map(({ _id, name, description }) => ({
+        _id,
+        name,
+        description,
+        total: totalById.get(String(_id)) || 0,
+      })),
+    });
   } catch (error) {
     console.error("Get Collection Error:", error);
     res.status(500).json({ success: false, message: "Server Error" });
