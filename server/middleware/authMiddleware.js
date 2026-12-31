@@ -19,8 +19,8 @@ const protect = async (req, res, next) => {
       const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
       // Get user from the token's payload (we stored user id as 'id' in the token)
-      // and attach it to the request object, excluding the password.
-      req.user = await User.findById(decoded.id).select("-password");
+      // and attach it to the request object, excluding the password and the banner (a multi-MB data URI).
+      req.user = await User.findById(decoded.id).select("-password -bannerImage");
 
       if (!req.user) {
         // This case might happen if the user was deleted after the token was issued
