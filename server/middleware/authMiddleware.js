@@ -32,6 +32,10 @@ const protect = async (req, res, next) => {
       next(); // Proceed to the next middleware or route handler
     } catch (error) {
       console.error("Token verification error:", error.message);
+      // Only a bad token is a 401 (clients log out on it); anything else is a failed lookup.
+      if (!(error instanceof jwt.JsonWebTokenError)) {
+        return res.status(503).json({ success: false, message: "Database unavailable, try again shortly" });
+      }
       return res
         .status(401)
         .json({ success: false, message: "Not authorized, token failed" });

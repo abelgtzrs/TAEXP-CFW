@@ -25,6 +25,7 @@ require("./models/SpotifyLogs");
 require("./models/Volume");
 require("./models/userSpecific/MediaItems");
 require("./models/WorkoutTemplate");
+require("./models/PushSubscription");
 // Calendar models
 require("./models/CalendarEvent");
 require("./models/MonthlyBill");
@@ -54,11 +55,12 @@ require("./models/StrokesSong");
 
 const strokesRoutes = require("./routes/strokesRoutes");
 const User = require("./models/User");
+const { sendDueReminders } = require("./checkInReminders");
 const { syncRecentTracksForUser } = require("./controllers/spotifyController");
 // Initialize app and database connection
 dotenv.config();
 const app = express();
-connectDB();
+connectDB({ retry: true });
 
 const SPOTIFY_AUTO_SYNC_INTERVAL_MS = 30 * 60 * 1000;
 let spotifyAutoSyncRunning = false;
@@ -234,6 +236,7 @@ app.use("/api/sports", require("./routes/sportsRoutes"));
 app.use("/api/media", require("./routes/mediaRoutes"));
 app.use("/api/sports/baseball", require("./routes/baseballRoutes"));
 app.use("/api/calendar", require("./routes/calendarRoutes"));
+app.use("/api/push", require("./routes/pushRoutes"));
 
 // Catch-all middleware: send back React's index.html file for client-side routing
 app.use((req, res, next) => {
@@ -254,6 +257,12 @@ The Abel Experience™ API is now operational.
 Temporal Sync Initialized @ ${new Date().toLocaleTimeString()}
 Listening on http://localhost:${PORT}
 `);
+
+  // Does nothing until VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY are set.
+  setInterval(
+    () => sendDueReminders().catch((error) => console.error("[Reminders] Check failed:", error.message)),
+    5 * 60 * 1000,
+  );
 
   if (process.env.SPOTIFY_AUTO_SYNC_DISABLED !== "true") {
     console.log("[Spotify AutoSync] Enabled (every 5 minutes).");

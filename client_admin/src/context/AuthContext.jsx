@@ -3,6 +3,7 @@ import { createContext, useState, useContext, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import api from "../services/api"; // Our pre-configured axios instance
 import { emitToast } from "../utils/toastBus";
+import { clearCachedUser, readCachedUser, writeCachedUser } from "../utils/cachedUser";
 
 // 1. Create the Context
 // This creates an object that components can subscribe to.
@@ -11,29 +12,48 @@ const AuthContext = createContext(null);
 // 2. Create the Provider Component
 // This component will wrap our application and provide the auth state.
 export const AuthProvider = ({ children }) => {
-  const [user, setUser] = useState(null);
   const [token, setToken] = useState(localStorage.getItem("token") || null);
-  const [loading, setLoading] = useState(true); // To check initial auth status
+  // Start from the last saved profile so the app opens without waiting for the server.
+  const [user, setUser] = useState(() => (token ? readCachedUser() : null));
+  const [loading, setLoading] = useState(!!token && !user); // Only wait when there is nothing to show yet
+  const [unreachable, setUnreachable] = useState(false);
   const navigate = useNavigate();
 
   // This effect runs on initial app load to check for an existing token.
   useEffect(() => {
+    let current = true;
     const checkUser = async () => {
       if (token) {
         // If a token exists in localStorage, validate it with the /api/auth/me endpoint.
         try {
           const response = await api.get("/auth/me");
-          setUser(response.data.data); // Set user data if token is valid
+          if (!current) return;
+          const fresh = response.data.data;
+          // This can take a while, so changes made in the meantime win over the older response.
+          setUser((prev) => (prev === user ? fresh : { ...fresh, ...prev }));
         } catch (error) {
-          // If token is invalid, log out.
+          if (!current) return;
           console.error("Token validation failed", error);
-          logout();
+          if (error.response?.status === 401) {
+            logout();
+          } else if (user) {
+            emitToast({ title: "Can't reach the server", message: "Showing your saved profile." });
+          } else {
+            setUnreachable(true);
+          }
         }
       }
       setLoading(false); // Finished checking
     };
     checkUser();
+    return () => {
+      current = false;
+    };
   }, [token]); // Rerun if token changes
+
+  useEffect(() => {
+    if (user) writeCachedUser(user);
+  }, [user]);
 
   // Login function
   const login = async (email, password) => {
@@ -89,6 +109,7 @@ export const AuthProvider = ({ children }) => {
     setUser(null);
     setToken(null);
     localStorage.removeItem("token");
+    clearCachedUser();
     // Redirect to login page
     navigate("/login");
   };
@@ -107,8 +128,18 @@ export const AuthProvider = ({ children }) => {
 
   return (
     <AuthContext.Provider value={value}>
-      {/* Render children only when not loading, to prevent flicker */}
-      {!loading && children}
+      {loading || unreachable ? (
+        <div role="status" className="flex h-dvh flex-col items-center justify-center gap-4 bg-background p-6 text-center font-sans text-text-main">
+          <p>{unreachable ? "Can't reach the server. You're still signed in." : "Loading your account…"}</p>
+          {unreachable && (
+            <button type="button" className="dash-btn dash-btn-primary" onClick={() => window.location.reload()}>
+              Try again
+            </button>
+          )}
+        </div>
+      ) : (
+        children
+      )}
     </AuthContext.Provider>
   );
 };

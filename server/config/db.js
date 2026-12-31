@@ -1,7 +1,8 @@
 // server/config/db.js
 const mongoose = require("mongoose");
 
-const connectDB = async () => {
+// The server passes retry so it stays up while the database is down; scripts exit instead.
+const connectDB = async ({ retry = false } = {}) => {
   try {
     const conn = await mongoose.connect(process.env.MONGO_URI, {
       // Mongoose 6 no longer needs these, but good to be aware if using older versions:
@@ -13,7 +14,8 @@ const connectDB = async () => {
     console.log(`DB Connected: ${conn.connection.host}`);
   } catch (error) {
     console.error(`Error connecting to DB: ${error.message}`);
-    process.exit(1); // Exit process with failure
+    if (!retry) process.exit(1); // Exit process with failure
+    setTimeout(() => connectDB({ retry }), 10000);
   }
 };
 

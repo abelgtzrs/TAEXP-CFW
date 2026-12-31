@@ -7,6 +7,7 @@ import Header from "./Header";
 import BottomNav from "./BottomNav";
 import SidebarProfile from "./SidebarProfile";
 import SidebarNowPlaying from "./SidebarNowPlaying";
+import CheckInReminders from "./CheckInReminders";
 import UiCustomizerModal from "../settings/UiCustomizerModal";
 import GlobalToastHost from "../ui/GlobalToastHost";
 import { LayoutProvider } from "../../context/LayoutContext";
@@ -620,6 +621,7 @@ const AdminLayout = () => {
               <Palette size={16} strokeWidth={1.75} className="sidebar-icon" aria-hidden="true" />
               <SidebarLabel isCollapsed={isSidebarCollapsed}>Customize UI</SidebarLabel>
             </button>
+            <CheckInReminders showSwitch={isMobile} />
             <button onClick={logout} className="sidebar-row" title={isSidebarCollapsed ? "Log out" : undefined}>
               <LogOut size={16} strokeWidth={1.75} className="sidebar-icon" aria-hidden="true" />
               <SidebarLabel isCollapsed={isSidebarCollapsed}>Log out</SidebarLabel>

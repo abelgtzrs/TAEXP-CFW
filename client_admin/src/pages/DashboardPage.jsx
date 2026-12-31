@@ -42,6 +42,9 @@ const DashboardPage = () => {
   const { activeColumnCount, applyLayoutProfile, getAutoColumnCountForWidth, columns, widgetVisibility } = useLayout();
   const [stats, setStats] = useState({});
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
+  // Keep placeholders after a failure: zeros would look real and be saved as today's trend values.
+  const statsPending = loading || loadFailed;
   const [streakStatus, setStreakStatus] = useState({ countedToday: true, currentLoginStreak: 0 });
   const [ticking, setTicking] = useState(false);
   const [showStreakModal, setShowStreakModal] = useState(false);
@@ -85,6 +88,7 @@ const DashboardPage = () => {
         setShowStreakModal(!streakRes.data?.data?.countedToday);
       } catch (error) {
         console.error("Failed to fetch dashboard data:", error);
+        setLoadFailed(true);
       } finally {
         setLoading(false);
       }
@@ -100,6 +104,7 @@ const DashboardPage = () => {
       try {
         const statsRes = await api.get("/users/me/dashboard-stats");
         setStats(statsRes.data.data);
+        setLoadFailed(false);
       } catch (err) {
         console.error("Failed to refresh stats after streak tick:", err);
       }
@@ -232,8 +237,8 @@ const DashboardPage = () => {
               <span className="dashboard-meta">
                 <span>{todayLabel}</span>
                 <span>
-                  <span className={`dashboard-status-dot ${loading ? "is-pending" : ""}`} aria-hidden="true" />
-                  {loading ? "Syncing" : "Live"}
+                  <span className={`dashboard-status-dot ${statsPending ? "is-pending" : ""}`} aria-hidden="true" />
+                  {loading ? "Syncing" : loadFailed ? "Offline" : "Live"}
                 </span>
               </span>
             }
@@ -261,7 +266,7 @@ const DashboardPage = () => {
                 ))
               ) : (
                 <div className="col-span-full min-w-0">
-                  <StatBoxRow stats={stats} loading={loading} />
+                  <StatBoxRow stats={stats} loading={statsPending} />
                 </div>
               )}
             </div>
@@ -278,7 +283,7 @@ const DashboardPage = () => {
               extraProps={{
                 goals: stats.goals,
                 allGoals: stats.allGoals,
-                loading,
+                loading: statsPending,
                 acquisitions: stats.recentAcquisitions,
                 products: stats.topProducts,
               }}

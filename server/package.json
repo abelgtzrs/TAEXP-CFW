@@ -29,7 +29,8 @@
     "jsonwebtoken": "^9.0.2",
     "mongoose": "^8.15.0",
     "multer": "^2.0.2",
-    "pokedex-promise-v2": "^4.2.1"
+    "pokedex-promise-v2": "^4.2.1",
+    "web-push": "^4.0.0"
   },
   "devDependencies": {
     "nodemon": "^3.1.10"
