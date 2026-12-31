@@ -12,6 +12,7 @@ export const BOTTOM_NAV_LINKS = [
   { to: "/collections", label: "Collections", iconKey: "Boxes" },
   { to: "/pokedex", label: "Pokedex", iconKey: "Image" },
   { to: "/admin/pokemon-editor", label: "Pokemon", iconKey: "PenSquare" },
+  { to: "/admin/pokemon-runs", label: "Runs", iconKey: "Trophy", adminOnly: true },
   { to: "/admin/habbo-rares", label: "Habbo", iconKey: "Boxes" },
   { to: "/admin/snoopys", label: "Snoopy", iconKey: "Boxes" },
   { to: "/admin/badge-collections", label: "Badges", iconKey: "Trophy" },
