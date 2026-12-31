@@ -37,6 +37,9 @@ const NATURES = [
   "Calm", "Gentle", "Sassy", "Careful", "Quirky",
 ];
 
+// Order used by the games for stats and IVs. A nature raises one of the last five and lowers another.
+const STATS = ["HP", "Atk", "Def", "Spe", "SpA", "SpD"];
+
 const isShiny = ({ pid, otId }) => ((pid >>> 16) ^ (pid & 0xffff) ^ (otId >>> 16) ^ (otId & 0xffff)) < 8;
 
 const getGender = (pid, ratio) => {
@@ -62,6 +65,12 @@ const describeMon = (mon, { data }) => {
   const species = data.species[mon.species];
   const shiny = isShiny(mon);
   // The games default the nickname to the species name in capitals.
+  const nature = mon.pid % 25;
+  const raised = 1 + Math.floor(nature / 5);
+  const lowered = 1 + (nature % 5);
+  const expForLevel = data.expForLevel[species.growth];
+  const levelStart = expForLevel[mon.level];
+  const nextLevel = expForLevel[mon.level + 1]; // undefined at Lv. 100
   const nicknamed = mon.nickname && mon.nickname !== species.name.toUpperCase();
   return {
     pid: mon.pid,
@@ -69,10 +78,27 @@ const describeMon = (mon, { data }) => {
     species: species.name,
     types: species.types,
     gender: getGender(mon.pid, species.genderRatio),
-    nature: NATURES[mon.pid % 25],
+    nature: NATURES[nature],
     ability: species.abilities[mon.abilitySlot] || species.abilities[0],
     item: data.items[mon.item] || null,
-    moves: mon.moves.map((id) => data.moves[id]).filter(Boolean),
+    moves: mon.moves.map((id, i) => {
+      const { name, type, pp } = data.moves[id] || { name: "Unknown", type: "Normal", pp: 0 };
+      const ppUps = (mon.ppUps >> (i * 2)) & 3;
+      return { name, type, pp: mon.pp?.[i], maxPp: pp + Math.floor((pp * 20 * ppUps) / 100) };
+    }),
+    stats: STATS.map((name, i) => ({
+      name,
+      value: mon.stats?.[i],
+      iv: mon.ivs?.[i],
+      nature: raised === lowered ? null : i === raised ? "raised" : i === lowered ? "lowered" : null,
+    })),
+    // EXP can run ahead of the level for a moment while a level-up plays out.
+    exp: nextLevel
+      ? {
+          gained: Math.min(Math.max(mon.exp ?? 0, levelStart), nextLevel) - levelStart,
+          needed: nextLevel - levelStart,
+        }
+      : null,
     level: mon.level,
     hp: mon.hp,
     maxHp: mon.maxHp,
@@ -84,14 +110,17 @@ const describeMon = (mon, { data }) => {
 
 const isMon = (mon, { data }) =>
   Boolean(mon && Number.isInteger(mon.pid) && Number.isInteger(mon.otId) && data.species[mon.species]) &&
-  [mon.level, mon.hp, mon.maxHp, mon.status, mon.item].every(Number.isInteger) &&
-  Array.isArray(mon.moves);
+  [mon.level, mon.hp, mon.maxHp, mon.status, mon.item, mon.exp, mon.ppUps].every(Number.isInteger) &&
+  [mon.moves, mon.pp, mon.ivs, mon.stats].every(Array.isArray);
+
+// Running totals the game keeps itself.
+const COUNTERS = ["money", "dexCaught", "dexSeen", "steps", "battles"];
 
 const isSnapshot = (snap) => {
   const game = GAMES[snap?.game];
   return (
     Boolean(game) &&
-    [snap.trainerId, snap.playTime, snap.area, snap.badges].every(Number.isInteger) &&
+    [snap.trainerId, snap.playTime, snap.area, snap.badges, ...COUNTERS.map((name) => snap[name])].every(Number.isInteger) &&
     Array.isArray(snap.party) &&
     snap.party.length <= 6 &&
     snap.party.every((mon) => isMon(mon, game)) &&
@@ -172,7 +201,7 @@ function applySnapshot({ live: prev, progress: before }, snap) {
       known.level = mon.level;
     }
     for (const move of mon.moves.filter((id) => !known.moves.includes(id))) {
-      log("move_learned", `${name(mon)} learned ${game.data.moves[move] || "a new move"}`, mon);
+      log("move_learned", `${name(mon)} learned ${game.data.moves[move]?.name || "a new move"}`, mon);
       known.moves = [...known.moves, move];
     }
   }
@@ -187,7 +216,10 @@ function applySnapshot({ live: prev, progress: before }, snap) {
     for (const mon of snap.party) {
       const old = previous.get(mon.pid);
       if (!old && !newPids.has(mon.pid)) log("team_change", `${name(mon)} joined the team`, mon);
-      if (old?.hp > 0 && mon.hp === 0 && !mon.isEgg) log("fainted", `${name(mon)} fainted (Lv. ${mon.level})${at}`, mon);
+      if (old?.hp > 0 && mon.hp === 0 && !mon.isEgg) {
+        progress.faints = (progress.faints || 0) + 1;
+        log("fainted", `${name(mon)} fainted (Lv. ${mon.level})${at}`, mon);
+      }
     }
 
     const canFight = (party) => party.some((mon) => !mon.isEgg && mon.hp > 0);
@@ -211,12 +243,16 @@ function applySnapshot({ live: prev, progress: before }, snap) {
 function describeRun(run) {
   const game = GAMES[run.game];
   const base = { title: run.title, game: game?.label || null, trainerName: run.trainerName };
-  if (!run.live) return { ...base, badges: [], playTime: 0, area: "", team: [] };
+  if (!run.live) return { ...base, badges: [], playTime: 0, area: "", team: [], counters: null };
   return {
     ...base,
     badges: game.badges.map((name, i) => ({ name, earned: Boolean(run.live.badges & (1 << i)) })),
     playTime: run.live.playTime,
     area: game.areas[run.live.area] || "",
+    counters: {
+      ...Object.fromEntries(COUNTERS.map((name) => [name, run.live[name] ?? 0])),
+      faints: run.progress?.faints || 0, // since tracking started
+    },
     team: run.live.party.map((mon) => describeMon(mon, game)),
   };
 }

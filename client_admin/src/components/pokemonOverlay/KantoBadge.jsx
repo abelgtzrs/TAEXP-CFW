@@ -21,7 +21,7 @@ export default function KantoBadge({ name, earned, size = 36 }) {
         d={d}
         fillRule="evenodd"
         fill={earned ? color : "transparent"}
-        stroke={earned ? "#000" : "#6b5a2a"}
+        stroke={earned ? "#000" : "#6f6e69"}
         strokeWidth="1"
         strokeLinejoin="round"
       />

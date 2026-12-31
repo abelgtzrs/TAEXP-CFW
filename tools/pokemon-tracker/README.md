@@ -30,6 +30,7 @@ Next time, repeat steps 2 and 3 with the same command.
 - Connecting partway through a playthrough is fine: what you already have isn't logged as new.
 - Reloading a save doesn't log team changes, and levels, areas and badges are logged once.
 - Level-ups and new moves are in the run log but not in the overlay's feed.
+- The Faints total counts from when tracking started. The other totals come from your save.
 - Restart `tracker.lua` after loading a different game.
 
 ## Adding a game

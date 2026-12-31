@@ -31,7 +31,7 @@ const ownRun = (req) =>
 
 exports.listRuns = async (req, res) => {
   try {
-    const runs = await PokemonRun.find({ user: req.user._id }).select("-progress").sort({ createdAt: -1 }).lean();
+    const runs = await PokemonRun.find({ user: req.user._id }).select("-progress.mons").sort({ createdAt: -1 }).lean();
     res.json({ success: true, data: runs.map(toSummary) });
   } catch (error) {
     handleError(res, error, "Error fetching runs");
@@ -100,7 +100,7 @@ exports.listEvents = async (req, res) => {
 
 exports.getOverlay = async (req, res) => {
   try {
-    const run = await PokemonRun.findOne({ overlayKey: req.params.overlayKey }).select("-progress").lean();
+    const run = await PokemonRun.findOne({ overlayKey: req.params.overlayKey }).select("-progress.mons").lean();
     if (!run) return fail(res, 404, "Overlay not found");
     const events = await PokemonRunEvent.find({ run: run._id, type: { $nin: HIDDEN_ON_OVERLAY } })
       .select("type message sprite")
@@ -121,7 +121,7 @@ exports.ingest = async (req, res) => {
     if (run.completedAt) return fail(res, 409, `"${run.title}" is marked as completed.`);
 
     const snapshot = req.body;
-    if (!isSnapshot(snapshot)) return fail(res, 400, "Unexpected data from the game.");
+    if (!isSnapshot(snapshot)) return fail(res, 400, "Unexpected data from the game. Make sure tools/pokemon-tracker is up to date.");
     if (run.live && (run.trainerId !== snapshot.trainerId || run.game !== snapshot.game)) {
       return fail(res, 409, `"${run.title}" belongs to a different save file. Create a new run for this one.`);
     }

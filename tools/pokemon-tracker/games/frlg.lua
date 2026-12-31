@@ -71,18 +71,25 @@ local function readMon(base)
   local order = SUBSTRUCT_ORDER[pid % 24]
   local growth, attacks, misc = order[1] * 3, order[2] * 3, order[4] * 3
 
-  local moves = {}
+  local moves, pp, ivs = {}, {}, {}
   for _, word in ipairs({ words[attacks], words[attacks + 1] }) do
     if word & 0xFFFF ~= 0 then moves[#moves + 1] = word & 0xFFFF end
     if word >> 16 ~= 0 then moves[#moves + 1] = word >> 16 end
   end
+  for i = 1, #moves do pp[i] = (words[attacks + 2] >> (i - 1) * 8) & 0xFF end
+  -- HP, Attack, Defense, Speed, Sp. Atk, Sp. Def: the game's own order, also used for stats below
+  for i = 1, 6 do ivs[i] = (words[misc + 1] >> (i - 1) * 5) & 0x1F end
 
   return {
     pid = pid,
     otId = otId,
     species = words[growth] & 0xFFFF,
     item = words[growth] >> 16,
+    exp = words[growth + 1],
     moves = moves,
+    pp = pp,
+    ppUps = words[growth + 2] & 0xFF, -- 2 bits per move
+    ivs = ivs,
     isEgg = (words[misc + 1] >> 30) & 1 == 1,
     abilitySlot = words[misc + 1] >> 31,
     nickname = readText(base + 0x08, 10),
@@ -90,7 +97,21 @@ local function readMon(base)
     level = u8(base + 0x54),
     hp = u16(base + 0x56),
     maxHp = u16(base + 0x58),
+    stats = { u16(base + 0x58), u16(base + 0x5A), u16(base + 0x5C), u16(base + 0x5E), u16(base + 0x60), u16(base + 0x62) },
   }
+end
+
+-- Counts the Pokemon set in a Pokedex bit list.
+local function countDex(addr)
+  local count = 0
+  for i = 0, 51 do
+    local bits = u8(addr + i)
+    while bits ~= 0 do
+      count = count + (bits & 1)
+      bits = bits >> 1
+    end
+  end
+  return count
 end
 
 local frlg = {}
@@ -141,6 +162,8 @@ function frlg.read()
   frlg.lastCaught = caught or frlg.lastCaught
 
   local flags = save1 + 0xEE0
+  local gameStats = save1 + 0x1200
+  local key = u32(save2 + 0xF20)
   return {
     game = frlg.game,
     trainerId = trainerId,
@@ -149,6 +172,11 @@ function frlg.read()
     area = u8(MAP_HEADER + 0x14),
     badges = u8(flags + 0x104), -- flags 0x820-0x827
     champion = u8(flags + 0x105) & 0x10 ~= 0, -- flag 0x82C
+    money = u32(save1 + 0x290) ~ key,
+    dexCaught = countDex(save2 + 0x28),
+    dexSeen = countDex(save2 + 0x5C),
+    steps = u32(gameStats + 5 * 4) ~ key,
+    battles = u32(gameStats + 7 * 4) ~ key,
     party = party,
     caught = frlg.lastCaught,
   }
