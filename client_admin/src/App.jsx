@@ -27,6 +27,8 @@ import CollectionsPage from "./pages/CollectionsPage";
 import CollectionDetailPage from "./pages/CollectionDetailPage";
 import PokedexPage from "./pages/PokedexPage";
 import PokemonEditorPage from "./pages/PokemonEditorPage";
+import PokemonRunsPage from "./pages/PokemonRunsPage";
+import PokemonOverlayPage from "./pages/PokemonOverlayPage";
 import HabboRareManagement from "./pages/HabboRareManagement";
 import SettingsPage from "./pages/SettingsPage";
 import TasksPage from "./pages/TasksPage";
@@ -57,6 +59,8 @@ function App() {
     <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
+      {/* OBS browser source: no login, the key in the link gives read-only access to one run */}
+      <Route path="/overlay/:overlayKey" element={<PokemonOverlayPage />} />
 
       {/* General Protected Routes for all logged-in users */}
       <Route element={<ProtectedRoute />}>
@@ -105,6 +109,7 @@ function App() {
           <Route path="/collections/:collectionType" element={<CollectionDetailPage />} />
           <Route path="/pokedex" element={<PokedexPage />} />
           <Route path="/admin/pokemon-editor" element={<PokemonEditorPage />} />
+          <Route path="/admin/pokemon-runs" element={<PokemonRunsPage />} />
           <Route path="/admin/users" element={<AdminUserManagementPage />} />
           <Route path="/admin/blessings" element={<BlessingsAdminPage />} />
           <Route path="/admin/blessings/usage" element={<BlessingsUsagePage />} />

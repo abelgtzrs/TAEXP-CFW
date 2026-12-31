@@ -93,3 +93,8 @@ If you add a big feature, drop a sentence here so future-me knows where the brai
 - Added `pdfUrl` field to `Book` model and upload endpoint `POST /api/books/:bookId/pdf` using multer (25MB limit, PDF only).
 - Client: upload via `uploadBookPdf` in `bookNotes.js` and inline viewer (iframe) in `BookNotesPage` "Reader" widget.
 - Future ideas: text highlight mapping to page ranges, inline quote extraction from PDF, AI semantic clustering of notes.
+
+## Pokémon stream overlay
+
+- `pages/PokemonOverlayPage.jsx` is the OBS page (no login, read-only key in the link); `pages/PokemonRunsPage.jsx` manages runs and shows their logs.
+- Events are worked out in `server/pokemonTracker.js`. Setup and adding games: [tools/pokemon-tracker/README.md](../tools/pokemon-tracker/README.md).

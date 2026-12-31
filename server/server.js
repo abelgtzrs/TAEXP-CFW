@@ -13,6 +13,8 @@ const { protect, authorize } = require("./middleware/authMiddleware");
 require("./models/User");
 require("./models/PokemonBase");
 require("./models/PokemonVariant");
+require("./models/PokemonRun");
+require("./models/PokemonRunEvent");
 require("./models/SnoopyArtBase");
 require("./models/SnoopyCollection");
 require("./models/BadgeBase");
@@ -211,6 +213,7 @@ app.use("/api/tasks", require("./routes/taskRoutes"));
 app.use("/api/shop", require("./routes/shopRoutes"));
 app.use("/api/pokemon", require("./routes/pokemonRoutes"));
 app.use("/api/badges", require("./routes/badgeRoutes"));
+app.use("/api/pokemon-overlay", require("./routes/pokemonOverlayRoutes"));
 
 // Public content & volumes
 app.use("/api/public", require("./routes/publicRoutes"));
@@ -220,6 +223,7 @@ app.use("/api/admin/volumes", require("./routes/volumeRoutes"));
 app.use("/api/admin/workout-templates", require("./routes/workoutTemplateRoutes"));
 app.use("/api/admin/exercises", protect, authorize("admin"), require("./routes/exerciseAdminRoutes"));
 app.use("/api/admin/pokemon", protect, authorize("admin"), require("./routes/pokemonAdminRoutes"));
+app.use("/api/admin/pokemon-runs", protect, authorize("admin"), require("./routes/pokemonRunAdminRoutes"));
 app.use("/api/admin/habbo-rares", require("./routes/habboRareAdminRoutes"));
 app.use("/api/admin/snoopys", require("./routes/snoopyAdminRoutes"));
 app.use("/api/admin/blessings", require("./routes/blessingDefinitionRoutes"));
